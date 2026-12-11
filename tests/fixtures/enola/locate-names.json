@@ -1,0 +1,61 @@
+{
+  "names": [
+    {
+      "name": "lightWick",
+      "match": "one",
+      "symbols": [
+        {
+          "id": "06ed953c5f638feb854013ebc36d6494",
+          "repo": "lantern-K6xy",
+          "name": "src/lanterns.lightWick",
+          "symbol_kind": "function",
+          "file": "src/lanterns/wick.ts",
+          "line": 1,
+          "end_line": 3,
+          "body_hash": "9ff26cc6c75e6327",
+          "inner_hash": "77b1cf250adc1da6",
+          "cited_hash": "c2093170a991647e",
+          "cited_lines": 2
+        }
+      ]
+    },
+    {
+      "name": "Lantern.brightness",
+      "match": "one",
+      "symbols": [
+        {
+          "id": "79df8a3d06a4f85f689ad34aa060b108",
+          "repo": "lantern-K6xy",
+          "name": "src/lanterns.Lantern.brightness",
+          "symbol_kind": "method",
+          "file": "src/lanterns/wick.ts",
+          "line": 6,
+          "end_line": 8,
+          "body_hash": "e7176c96aab5ef75",
+          "inner_hash": "ca4b1e98e6c31df7",
+          "cited_hash": "40a2927ecdd5dc79",
+          "cited_lines": 2
+        }
+      ]
+    },
+    {
+      "name": "openPier",
+      "match": "one",
+      "symbols": [
+        {
+          "id": "4f6f172aa3c62dea65897dbcf9d4f72d",
+          "repo": "lantern-K6xy",
+          "name": "src/harbour.openPier",
+          "symbol_kind": "function",
+          "file": "src/harbour/pier.ts",
+          "line": 1,
+          "end_line": 3,
+          "body_hash": "ce6d5725e3d8c41f",
+          "inner_hash": "bb543b920c063c8b",
+          "cited_hash": "278b289d0e6b62bc",
+          "cited_lines": 2
+        }
+      ]
+    }
+  ]
+}

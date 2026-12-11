@@ -1,7 +1,10 @@
 {
 	"$schema": "https://biomejs.dev/schemas/2.6.10/schema.json",
 	"vcs": { "enabled": true, "clientKind": "git", "useIgnoreFile": true },
-	"files": { "ignoreUnknown": true, "includes": ["**", "!**/*.md", "!**/*.yaml", "!**/*.jsonl"] },
+	"files": {
+		"ignoreUnknown": true,
+		"includes": ["**", "!**/*.md", "!**/*.yaml", "!**/*.jsonl", "!tests/fixtures"]
+	},
 	"formatter": { "enabled": true, "indentStyle": "tab", "lineWidth": 110 },
 	"linter": {
 		"enabled": true,

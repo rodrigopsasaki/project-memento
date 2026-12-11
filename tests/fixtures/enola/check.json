@@ -1,0 +1,477 @@
+{
+  "status": "clean",
+  "policy": {
+    "fail_explainers": null,
+    "min_confidence": 1,
+    "warn_only": false
+  },
+  "census": {
+    "recorded": true,
+    "files_excluded_by_ignore": 0,
+    "dirs_excluded_by_ignore": 1,
+    "dead_exemptions": 0,
+    "unused_suppressions": 0,
+    "dynamic_feature_classes": 0
+  },
+  "resolved": [
+    {
+      "title": "Dead code candidate: function src/harbour.openPier",
+      "source": "dead-code",
+      "description": "function \"src/harbour.openPier\" is isolated — nothing in the snapshot graph references it (medium confidence). References are matched by short name and biased conservative, so verify against dynamic/reflective dispatch and consumers outside the snapshot before removing.",
+      "confidence": 0.6,
+      "evidence": [
+        {
+          "file": "src/harbour/pier.ts",
+          "symbol": "src/harbour.openPier",
+          "detail": "function · isolated · src/harbour/pier.ts:1",
+          "line": 1,
+          "end_line": 3
+        },
+        {
+          "symbol": "src/harbour.openPier",
+          "detail": "exported — may be used outside this snapshot; verify before removal"
+        }
+      ],
+      "suggested_actions": [
+        "Confirm no dynamic/reflective or out-of-snapshot callers, then remove the symbol"
+      ]
+    }
+  ],
+  "package_metrics": {
+    "before": {
+      "analyzed": 1,
+      "avg_instability": 0,
+      "avg_distance": 1,
+      "off_main_sequence": 0
+    },
+    "after": {
+      "analyzed": 1,
+      "avg_instability": 1,
+      "avg_distance": 0,
+      "off_main_sequence": 0
+    },
+    "worsened": 0,
+    "improved": 1,
+    "packages": [
+      {
+        "package": "src/lanterns",
+        "repo": "lantern-K6xy",
+        "before": {
+          "package": "src/lanterns",
+          "repo": "lantern-K6xy",
+          "classes_interfaces": 1,
+          "afferent_couplings": 0,
+          "efferent_couplings": 0,
+          "instability": 0,
+          "abstractness": 0,
+          "distance": 1,
+          "data_holder_ratio": 0
+        },
+        "after": {
+          "package": "src/lanterns",
+          "repo": "lantern-K6xy",
+          "classes_interfaces": 1,
+          "afferent_couplings": 0,
+          "efferent_couplings": 1,
+          "instability": 1,
+          "abstractness": 0,
+          "distance": 0,
+          "data_holder_ratio": 0
+        },
+        "zone_before": "neutral",
+        "zone_after": "main-sequence"
+      }
+    ]
+  },
+  "edges_added": 6,
+  "edges_removed": 3,
+  "facts_added": 7,
+  "facts_removed": 3,
+  "facts_changed": 1,
+  "added_by_kind": {
+    "dependency": 1,
+    "file_ref": 2,
+    "module": 1,
+    "symbol": 3
+  },
+  "removed_by_kind": {
+    "module": 1,
+    "symbol": 2
+  },
+  "edge_kinds_added": {
+    "calls": 2,
+    "declares": 3,
+    "imports": 1
+  },
+  "edge_kinds_removed": {
+    "calls": 1,
+    "declares": 2
+  },
+  "diff": {
+    "baseline_repo": "/tmp/lantern-K6xy",
+    "current_repo": "/tmp/lantern-K6xy",
+    "baseline_generated_at": "2026-12-11T19:56:03Z",
+    "current_generated_at": "2026-12-11T19:56:07Z",
+    "comparability": {
+      "comparable": true
+    },
+    "facts_added": [
+      {
+        "kind": "dependency",
+        "name": "src/lanterns -\u003e src/port/pier",
+        "file": "src/lanterns/dawn.ts",
+        "line": 1,
+        "repo": "lantern-K6xy",
+        "props": {
+          "import_file": "src/port/pier.ts",
+          "language": "typescript",
+          "source": "internal"
+        },
+        "relations": [
+          {
+            "kind": "imports",
+            "target": "src/port/pier"
+          }
+        ],
+        "id": "27a8706cea1ed80d36a9219a91f1fc6b"
+      },
+      {
+        "kind": "file_ref",
+        "name": "src/lanterns/dawn.ts",
+        "file": "src/lanterns/dawn.ts",
+        "line": 1,
+        "repo": "lantern-K6xy",
+        "props": {
+          "language": "typescript"
+        },
+        "relations": [
+          {
+            "kind": "calls",
+            "target": "src/port.openPier"
+          }
+        ],
+        "id": "9f103711013093d0fe724eaa9cc89143"
+      },
+      {
+        "kind": "file_ref",
+        "name": "src/port/pier.ts",
+        "file": "src/port/pier.ts",
+        "line": 1,
+        "repo": "lantern-K6xy",
+        "props": {
+          "language": "typescript"
+        },
+        "id": "24c1d333b0670b3ee6a649cb1286367e"
+      },
+      {
+        "kind": "module",
+        "name": "src/port",
+        "file": "src/port",
+        "repo": "lantern-K6xy",
+        "props": {
+          "language": "typescript",
+          "package_name": "lantern-works"
+        },
+        "id": "91c73686a6bf52518f5d1125f6f5144a"
+      },
+      {
+        "kind": "symbol",
+        "name": "src/lanterns.early",
+        "file": "src/lanterns/dawn.ts",
+        "line": 2,
+        "end_line": 2,
+        "repo": "lantern-K6xy",
+        "props": {
+          "body_hash": "359bf8476a3b3b9c",
+          "exported": true,
+          "language": "typescript",
+          "symbol_kind": "variable"
+        },
+        "relations": [
+          {
+            "kind": "declares",
+            "target": "src/lanterns"
+          }
+        ],
+        "id": "63ca4728de65be2aad2e8947b7120fc4"
+      },
+      {
+        "kind": "symbol",
+        "name": "src/lanterns.Lantern.glow",
+        "file": "src/lanterns/wick.ts",
+        "line": 6,
+        "end_line": 8,
+        "repo": "lantern-K6xy",
+        "props": {
+          "body_hash": "235882bc9237fa33",
+          "cyclomatic": 1,
+          "exported": true,
+          "inner_hash": "ca4b1e98e6c31df7",
+          "language": "typescript",
+          "receiver": "Lantern",
+          "symbol_kind": "method",
+          "takes_parameters": "no"
+        },
+        "relations": [
+          {
+            "kind": "calls",
+            "target": "src/lanterns.lightWick"
+          },
+          {
+            "kind": "declares",
+            "target": "src/lanterns"
+          }
+        ],
+        "id": "82ab5c649d866132624d5d97169be5e3"
+      },
+      {
+        "kind": "symbol",
+        "name": "src/port.openPier",
+        "file": "src/port/pier.ts",
+        "line": 1,
+        "end_line": 3,
+        "repo": "lantern-K6xy",
+        "props": {
+          "body_hash": "ce6d5725e3d8c41f",
+          "cyclomatic": 1,
+          "exported": true,
+          "inner_hash": "bb543b920c063c8b",
+          "language": "typescript",
+          "symbol_kind": "function",
+          "takes_parameters": "yes"
+        },
+        "relations": [
+          {
+            "kind": "declares",
+            "target": "src/port"
+          }
+        ],
+        "id": "e2f0f6a4249e00422ceadcd335d645ac"
+      }
+    ],
+    "facts_removed": [
+      {
+        "kind": "module",
+        "name": "src/harbour",
+        "file": "src/harbour",
+        "repo": "lantern-K6xy",
+        "props": {
+          "language": "typescript",
+          "package_name": "lantern-works"
+        },
+        "id": "6dba57840cc5a35f424dd0022cee4d1b"
+      },
+      {
+        "kind": "symbol",
+        "name": "src/harbour.openPier",
+        "file": "src/harbour/pier.ts",
+        "line": 1,
+        "end_line": 3,
+        "repo": "lantern-K6xy",
+        "props": {
+          "body_hash": "ce6d5725e3d8c41f",
+          "cyclomatic": 1,
+          "exported": true,
+          "inner_hash": "bb543b920c063c8b",
+          "language": "typescript",
+          "symbol_kind": "function",
+          "takes_parameters": "yes"
+        },
+        "relations": [
+          {
+            "kind": "declares",
+            "target": "src/harbour"
+          }
+        ],
+        "id": "4f6f172aa3c62dea65897dbcf9d4f72d"
+      },
+      {
+        "kind": "symbol",
+        "name": "src/lanterns.Lantern.brightness",
+        "file": "src/lanterns/wick.ts",
+        "line": 6,
+        "end_line": 8,
+        "repo": "lantern-K6xy",
+        "props": {
+          "body_hash": "e7176c96aab5ef75",
+          "cyclomatic": 1,
+          "exported": true,
+          "inner_hash": "ca4b1e98e6c31df7",
+          "language": "typescript",
+          "receiver": "Lantern",
+          "symbol_kind": "method",
+          "takes_parameters": "no"
+        },
+        "relations": [
+          {
+            "kind": "calls",
+            "target": "src/lanterns.lightWick"
+          },
+          {
+            "kind": "declares",
+            "target": "src/lanterns"
+          }
+        ],
+        "id": "79df8a3d06a4f85f689ad34aa060b108"
+      }
+    ],
+    "facts_changed": [
+      {
+        "before": {
+          "kind": "module",
+          "name": "src/lanterns",
+          "file": "src/lanterns",
+          "repo": "lantern-K6xy",
+          "props": {
+            "abstractness": 0,
+            "afferent": 0,
+            "distance": 1,
+            "efferent": 0,
+            "instability": 0,
+            "language": "typescript",
+            "package_name": "lantern-works"
+          },
+          "id": "b00272128909b6ba8dbc55efec8b88cb"
+        },
+        "after": {
+          "kind": "module",
+          "name": "src/lanterns",
+          "file": "src/lanterns",
+          "repo": "lantern-K6xy",
+          "props": {
+            "abstractness": 0,
+            "afferent": 0,
+            "distance": 0,
+            "efferent": 1,
+            "instability": 1,
+            "language": "typescript",
+            "package_name": "lantern-works"
+          },
+          "id": "b00272128909b6ba8dbc55efec8b88cb"
+        }
+      }
+    ],
+    "facts_rewritten": [
+      {
+        "id": "06ed953c5f638feb854013ebc36d6494",
+        "repo": "lantern-K6xy",
+        "kind": "symbol",
+        "name": "src/lanterns.lightWick",
+        "file": "src/lanterns/wick.ts",
+        "line": 1,
+        "changes": [
+          "body"
+        ],
+        "before": {
+          "body_hash": "9ff26cc6c75e6327",
+          "inner_hash": "77b1cf250adc1da6"
+        },
+        "after": {
+          "body_hash": "be99b01ef0604d41",
+          "inner_hash": "0fa3877bd062975a"
+        }
+      },
+      {
+        "id": "98d864312e742671f7703cc72af57708",
+        "repo": "lantern-K6xy",
+        "kind": "symbol",
+        "name": "src/lanterns.Lantern",
+        "file": "src/lanterns/wick.ts",
+        "line": 5,
+        "changes": [
+          "body"
+        ],
+        "before": {
+          "body_hash": "17a9030835aa4ac3",
+          "inner_hash": "5f2f5cf90b7b97f0"
+        },
+        "after": {
+          "body_hash": "83770c5931b4ce76",
+          "inner_hash": "efb0c31e0d02249b"
+        }
+      }
+    ],
+    "edges_added": [
+      {
+        "source": "src/lanterns -\u003e src/port/pier",
+        "kind": "imports",
+        "target": "src/port/pier",
+        "repo": "lantern-K6xy"
+      },
+      {
+        "source": "src/lanterns.Lantern.glow",
+        "kind": "calls",
+        "target": "src/lanterns.lightWick",
+        "repo": "lantern-K6xy"
+      },
+      {
+        "source": "src/lanterns.Lantern.glow",
+        "kind": "declares",
+        "target": "src/lanterns",
+        "repo": "lantern-K6xy"
+      },
+      {
+        "source": "src/lanterns.early",
+        "kind": "declares",
+        "target": "src/lanterns",
+        "repo": "lantern-K6xy"
+      },
+      {
+        "source": "src/lanterns/dawn.ts",
+        "kind": "calls",
+        "target": "src/port.openPier",
+        "repo": "lantern-K6xy"
+      },
+      {
+        "source": "src/port.openPier",
+        "kind": "declares",
+        "target": "src/port",
+        "repo": "lantern-K6xy"
+      }
+    ],
+    "edges_removed": [
+      {
+        "source": "src/harbour.openPier",
+        "kind": "declares",
+        "target": "src/harbour",
+        "repo": "lantern-K6xy"
+      },
+      {
+        "source": "src/lanterns.Lantern.brightness",
+        "kind": "calls",
+        "target": "src/lanterns.lightWick",
+        "repo": "lantern-K6xy"
+      },
+      {
+        "source": "src/lanterns.Lantern.brightness",
+        "kind": "declares",
+        "target": "src/lanterns",
+        "repo": "lantern-K6xy"
+      }
+    ],
+    "findings_resolved": [
+      {
+        "title": "Dead code candidate: function src/harbour.openPier",
+        "source": "dead-code",
+        "description": "function \"src/harbour.openPier\" is isolated — nothing in the snapshot graph references it (medium confidence). References are matched by short name and biased conservative, so verify against dynamic/reflective dispatch and consumers outside the snapshot before removing.",
+        "confidence": 0.6,
+        "evidence": [
+          {
+            "file": "src/harbour/pier.ts",
+            "symbol": "src/harbour.openPier",
+            "detail": "function · isolated · src/harbour/pier.ts:1",
+            "line": 1,
+            "end_line": 3
+          },
+          {
+            "symbol": "src/harbour.openPier",
+            "detail": "exported — may be used outside this snapshot; verify before removal"
+          }
+        ],
+        "suggested_actions": [
+          "Confirm no dynamic/reflective or out-of-snapshot callers, then remove the symbol"
+        ]
+      }
+    ]
+  }
+}
