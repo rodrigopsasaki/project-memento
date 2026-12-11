@@ -6,8 +6,11 @@ import { stands } from "../core/held.js";
 import { importDecisions } from "../folder/decisions.js";
 import { folderAt } from "../folder/paths.js";
 import { checkTwice, rebuild } from "../folder/state.js";
+import { currentEnvelope } from "../intake/envelope.js";
 import { IntakeRefusal, readLog, removeByHand, verifyChain } from "../intake/log.js";
 import { exportTo, seal } from "../intake/seal.js";
+import { serveStdio } from "./mcp.js";
+import { Store } from "./store.js";
 
 type Command = (args: readonly string[]) => number;
 
@@ -137,7 +140,7 @@ function main(argv: readonly string[]): number {
 	const [name, ...args] = argv;
 	const command = name === undefined ? undefined : commands[name];
 	if (command === undefined) {
-		process.stderr.write(`memento: commands are ${Object.keys(commands).join(", ")}.\n`);
+		process.stderr.write(`memento: commands are ${[...Object.keys(commands), "mcp"].join(", ")}.\n`);
 		return 2;
 	}
 	try {
@@ -151,4 +154,15 @@ function main(argv: readonly string[]): number {
 	}
 }
 
-process.exitCode = main(process.argv.slice(2));
+const argv = process.argv.slice(2);
+if (argv[0] === "mcp") {
+	const f = folder();
+	serveStdio(new Store(f, () => currentEnvelope(f.root, f.config, "claude-code-mcp"))).catch(
+		(error: unknown) => {
+			process.stderr.write(`memento mcp: ${error instanceof Error ? error.message : String(error)}\n`);
+			process.exitCode = 1;
+		},
+	);
+} else {
+	process.exitCode = main(argv);
+}
