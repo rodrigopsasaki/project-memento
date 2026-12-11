@@ -165,3 +165,27 @@ describe("hooks", () => {
 		expect(hook("session-start", host("session-start.json"))).toBe("");
 	});
 });
+
+describe("what counts as a change worth offering", () => {
+	it("only relations between two modules are offered, each named once", async () => {
+		const { changeKeys } = await import("../../src/doors/hooks.js");
+		const { fold } = await import("../../src/core/fold.js");
+		const keys = changeKeys(
+			{
+				added: [
+					{ source: "src/harbour -> src/lanterns/wick", kind: "imports", target: "src/lanterns/wick" },
+					{ source: "src/harbour.lamp", kind: "declares", target: "src/harbour" },
+					{ source: "src/harbour/lamp.ts", kind: "calls", target: "src/lanterns.lightWick" },
+					{ source: "src/harbour.dock", kind: "calls", target: "src/harbour.openPier" },
+				],
+				removed: [],
+			},
+			"",
+			fold([]),
+		);
+		expect(keys).toEqual([
+			"added imports: src/harbour -> src/lanterns/wick",
+			"added calls: src/harbour/lamp.ts -> src/lanterns.lightWick",
+		]);
+	});
+});

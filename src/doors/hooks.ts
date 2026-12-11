@@ -157,6 +157,27 @@ export function composeBrief(state: State, markers: readonly string[], skeletonL
 	return lines.join("\n");
 }
 
+type EdgeLike = { readonly source: string; readonly kind: string; readonly target: string };
+
+/** The module a symbol, file or dependency name lives in: its first two path segments. */
+function moduleOf(name: string): string {
+	return (name.split(/ -> |\./)[0] ?? name).split("/").slice(0, 2).join("/");
+}
+
+/**
+ * Material structure (plan 6.2): a relation between two different modules. A symbol declared in its own
+ * module, or a call that stays inside one, is ordinary work and is not offered.
+ */
+function crossesModules(edge: EdgeLike): boolean {
+	return edge.kind !== "declares" && moduleOf(edge.source) !== moduleOf(edge.target);
+}
+
+function edgeText(edge: EdgeLike): string {
+	return edge.source.includes(" -> ")
+		? `${edge.kind}: ${edge.source}`
+		: `${edge.kind}: ${edge.source} -> ${edge.target}`;
+}
+
 /** What changed this turn that could deserve a declaration, as stable keys. */
 export function changeKeys(
 	change: StructureChange | undefined,
@@ -164,9 +185,8 @@ export function changeKeys(
 	state: State,
 ): string[] {
 	const keys: string[] = [];
-	for (const edge of change?.added ?? []) keys.push(`added ${edge.kind}: ${edge.source} -> ${edge.target}`);
-	for (const edge of change?.removed ?? [])
-		keys.push(`removed ${edge.kind}: ${edge.source} -> ${edge.target}`);
+	for (const edge of (change?.added ?? []).filter(crossesModules)) keys.push(`added ${edgeText(edge)}`);
+	for (const edge of (change?.removed ?? []).filter(crossesModules)) keys.push(`removed ${edgeText(edge)}`);
 	const files = changedFiles
 		.split("\n")
 		.map((line) => line.slice(3).trim())
