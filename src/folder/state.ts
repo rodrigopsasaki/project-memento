@@ -4,6 +4,7 @@ import { dirname } from "node:path";
 import { canonicalJson } from "../core/canonical.js";
 import { fold } from "../core/fold.js";
 import type { IntakeLine } from "../core/intake.js";
+import type { FileReader } from "../core/journal.js";
 import { IntakeRefusal, parseLog, readLog, sha256, verifyChain } from "../intake/log.js";
 import type { Folder } from "./paths.js";
 
@@ -12,12 +13,12 @@ export interface Rebuilt {
 	readonly hash: string;
 }
 
-export function stateOf(lines: readonly IntakeLine[]): Rebuilt {
+export function stateOf(lines: readonly IntakeLine[], readFile?: FileReader): Rebuilt {
 	const breaks = verifyChain(lines);
 	const first = breaks[0];
 	if (first !== undefined)
 		throw new IntakeRefusal(`The chain breaks at record ${first.seq}: ${first.because}.`);
-	const text = `${canonicalJson(fold(lines))}\n`;
+	const text = `${canonicalJson(fold(lines, readFile))}\n`;
 	return { text, hash: sha256(text) };
 }
 

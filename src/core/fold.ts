@@ -1,7 +1,30 @@
-// The fold from intake to state. Filled in by the fold node; for now it counts what it was given.
-import type { Json } from "./canonical.js";
-import { type IntakeLine, isRemoved } from "./intake.js";
+// The whole fold: intake to journal to held, with navigation kept beside it. Pure: the same intake always gives
+// the same state.
+import { foldHeld, type Held } from "./held.js";
+import type { IntakeLine } from "./intake.js";
+import { type FileReader, foldJournal, type Journal } from "./journal.js";
+import { foldNavigation, type Navigation } from "./navigation.js";
 
-export function fold(lines: readonly IntakeLine[]): Json {
-	return { intake: { records: lines.length, removed: lines.filter(isRemoved).length } };
+export interface State {
+	readonly journal: Pick<Journal, "episodes" | "events">;
+	readonly held: Held;
+	readonly navigation: Navigation;
+	readonly rejected: Journal["rejected"];
+	readonly intake: { readonly records: number; readonly removed: number };
+}
+
+export function fold(lines: readonly IntakeLine[], readFile?: FileReader): State {
+	const journal = foldJournal(lines, readFile);
+	const held = foldHeld({
+		events: journal.events,
+		declarations: journal.declarations,
+		outcomes: journal.outcomes,
+	});
+	return {
+		journal: { episodes: journal.episodes, events: journal.events },
+		held,
+		navigation: foldNavigation(journal.navigation),
+		rejected: journal.rejected,
+		intake: { records: lines.length, removed: journal.removed },
+	};
 }
