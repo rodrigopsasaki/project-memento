@@ -129,6 +129,7 @@ function sessionStart(deps: HookDeps, write: Write): string {
 			skeletonLine = `Enola could not pin the structure: ${error instanceof Error ? error.message : String(error)}`;
 		}
 	}
+	write({ kind: "hook", hook: "git-status", payload: deps.changedFiles() });
 	const lines = readLog(deps.folder.log).lines;
 	const brief = composeBrief(fold(lines), outputsTo(previousSession(lines), "hook:marker"), skeletonLine);
 	write({ kind: "output", to: "hook:brief", body: brief });
@@ -172,10 +173,22 @@ function crossesModules(edge: EdgeLike): boolean {
 	return edge.kind !== "declares" && moduleOf(edge.source) !== moduleOf(edge.target);
 }
 
-function edgeText(edge: EdgeLike): string {
-	return edge.source.includes(" -> ")
-		? `${edge.kind}: ${edge.source}`
-		: `${edge.kind}: ${edge.source} -> ${edge.target}`;
+/** One change between two modules, however many edges it took: an import, the names it brings, the calls. */
+function modulePairs(edges: readonly EdgeLike[]): string[][] {
+	const pairs = new Map<string, string[]>();
+	for (const edge of edges.filter(crossesModules)) {
+		const pair = [moduleOf(edge.source), moduleOf(edge.target)];
+		pairs.set(pair.join("\u0000"), pair);
+	}
+	return [...pairs.values()];
+}
+
+/** The paths in a status listing: porcelain lines, each optionally followed by a tab and a modification time. */
+function statusPaths(changedFiles: string): string[] {
+	return changedFiles
+		.split("\n")
+		.map((line) => (line.slice(3).split("\t")[0] ?? "").trim())
+		.filter((path) => path !== "" && !path.startsWith(".memento/") && !path.startsWith(".enola/"));
 }
 
 /** What changed this turn that could deserve a declaration, as stable keys. */
@@ -185,12 +198,9 @@ export function changeKeys(
 	state: State,
 ): string[] {
 	const keys: string[] = [];
-	for (const edge of (change?.added ?? []).filter(crossesModules)) keys.push(`added ${edgeText(edge)}`);
-	for (const edge of (change?.removed ?? []).filter(crossesModules)) keys.push(`removed ${edgeText(edge)}`);
-	const files = changedFiles
-		.split("\n")
-		.map((line) => line.slice(3).trim())
-		.filter((path) => path !== "" && !path.startsWith(".memento/") && !path.startsWith(".enola/"));
+	for (const [from, to] of modulePairs(change?.added ?? [])) keys.push(`${from} now uses ${to}`);
+	for (const [from, to] of modulePairs(change?.removed ?? [])) keys.push(`${from} uses less of ${to}`);
+	const files = statusPaths(changedFiles);
 	for (const item of state.held.items.filter(stands)) {
 		const scope = item.declaration.scope;
 		if (scope.kind !== "node") continue;
@@ -205,6 +215,16 @@ function stop(payload: string, deps: HookDeps, write: Write): string {
 	if (parsed.success && parsed.data.stop_hook_active === true) return "";
 	const lines = readLog(deps.folder.log).lines;
 	const session = currentSession(lines);
+	// Nothing on disk moved since the last look: nothing new to offer, and Enola's check is skipped. On a large
+	// repository that check takes seconds, and Stop runs after every turn.
+	const status = deps.changedFiles();
+	const lastStatus = session
+		.flatMap((l) =>
+			"body" in l && l.body.kind === "hook" && l.body.hook === "git-status" ? [l.body.payload] : [],
+		)
+		.at(-1);
+	if (lastStatus === status) return "";
+	write({ kind: "hook", hook: "git-status", payload: status });
 	const state = fold(lines);
 	const skeleton = deps.skeleton();
 	let change: StructureChange | undefined;
@@ -221,20 +241,22 @@ function stop(payload: string, deps: HookDeps, write: Write): string {
 			change = undefined;
 		}
 	}
-	const status = deps.changedFiles();
-	write({ kind: "hook", hook: "git-status", payload: status });
 	const declined = new Set(state.declines.map((d) => d.key));
 	const offeredEver = new Set(offeredKeys(lines));
 	const fresh = changeKeys(change, status, state).filter(
 		(key) => !declined.has(key) && !offeredEver.has(key),
 	);
 	if (fresh.length === 0) return "";
-	if (offeredKeys(session).length > 0 || outputsTo(session, "hook:debrief").length > 0) {
-		write({
-			kind: "output",
-			to: "hook:marker",
-			body: `changed after this session's debrief: ${fresh.slice(0, MAX_OFFERS).join("; ")}`,
-		});
+	if (outputsTo(session, "hook:debrief").length > 0) {
+		const marked = outputsTo(session, "hook:marker").join("\n");
+		const unmarked = fresh.filter((key) => !marked.includes(key));
+		if (unmarked.length > 0) {
+			write({
+				kind: "output",
+				to: "hook:marker",
+				body: `changed after this session's debrief: ${unmarked.join("; ")}`,
+			});
+		}
 		return "";
 	}
 	const keys = fresh.slice(0, MAX_OFFERS);

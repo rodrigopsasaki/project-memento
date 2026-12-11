@@ -22,6 +22,7 @@ function setup(options: { check?: string; status?: string; enola?: boolean } = {
 		"check --json .": ok(options.check ?? enola("check.json")),
 	};
 	const record = (body: IntakeBody) => append(folder.log, inventedEnvelope, body);
+	let looks = 0;
 	const deps = {
 		folder,
 		envelope: () => inventedEnvelope,
@@ -33,7 +34,8 @@ function setup(options: { check?: string; status?: string; enola?: boolean } = {
 						(args) => answers[args.join(" ")] ?? { exit: 2, stdout: "", stderr: "unknown" },
 						record,
 					),
-		changedFiles: () => options.status ?? "",
+		// The tree is clean when the session starts; every later look finds it moved, unless a test fixes it.
+		changedFiles: () => (looks++ === 0 ? "" : (options.status ?? ` M notes/scratch.md\t${looks}`)),
 	};
 	const store = new Store(folder, () => inventedEnvelope);
 	return {
@@ -166,6 +168,30 @@ describe("hooks", () => {
 	});
 });
 
+describe("the end of a turn", () => {
+	it("an unchanged working tree skips Enola's check", () => {
+		const folder = scratchFolder();
+		let checks = 0;
+		const deps = {
+			folder,
+			envelope: () => inventedEnvelope,
+			skeleton: () =>
+				new Skeleton(
+					folder.root,
+					(args) => {
+						if (args[0] === "check") checks++;
+						return args[0] === "check" ? ok(enola("check.json")) : ok("enola version 0.5.7\n");
+					},
+					(body: IntakeBody) => append(folder.log, inventedEnvelope, body),
+				),
+			changedFiles: () => " M src/harbour/lamp.ts\t1700000000000",
+		};
+		runHook("session-start", host("session-start.json"), deps);
+		expect(runHook("stop", host("stop.json"), deps)).toBe("");
+		expect(checks).toBe(0);
+	});
+});
+
 describe("what counts as a change worth offering", () => {
 	it("only relations between two modules are offered, each named once", async () => {
 		const { changeKeys } = await import("../../src/doors/hooks.js");
@@ -183,9 +209,6 @@ describe("what counts as a change worth offering", () => {
 			"",
 			fold([]),
 		);
-		expect(keys).toEqual([
-			"added imports: src/harbour -> src/lanterns/wick",
-			"added calls: src/harbour/lamp.ts -> src/lanterns.lightWick",
-		]);
+		expect(keys).toEqual(["src/harbour now uses src/lanterns"]);
 	});
 });

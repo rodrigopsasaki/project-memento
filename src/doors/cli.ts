@@ -1,6 +1,7 @@
 import { spawnSync } from "node:child_process";
 // The command line. Every refusal is one sentence on stderr and a non-zero exit.
-import { readFileSync } from "node:fs";
+import { readFileSync, statSync } from "node:fs";
+import { join } from "node:path";
 import { readDecisionRecords } from "../core/decision-record.js";
 import { fold, type State } from "../core/fold.js";
 import { stands } from "../core/held.js";
@@ -215,9 +216,22 @@ function hookCwd(payload: string): string | undefined {
 	return undefined;
 }
 
+/** The working tree's changed files with their modification times, so an edit to an already changed file shows. */
 function gitStatus(cwd: string): string {
-	const result = spawnSync("git", ["status", "--porcelain"], { cwd, encoding: "utf8" });
-	return result.status === 0 ? result.stdout : "";
+	const result = spawnSync("git", ["status", "--porcelain", "-uall"], { cwd, encoding: "utf8" });
+	if (result.status !== 0) return "";
+	return result.stdout
+		.split("\n")
+		.filter((line) => line !== "")
+		.map((line) => {
+			const path = line.slice(3).split(" -> ").at(-1) ?? "";
+			try {
+				return `${line}\t${statSync(join(cwd, path)).mtimeMs}`;
+			} catch {
+				return `${line}\tgone`;
+			}
+		})
+		.join("\n");
 }
 
 function main(argv: readonly string[]): number {
