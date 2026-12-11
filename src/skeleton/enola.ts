@@ -153,7 +153,7 @@ export class Skeleton {
 	/** Refuse to go on with any Enola other than the pinned one. */
 	version(): string {
 		const out = this.call(["--version"]);
-		const found = /enola version (\S+)/.exec(out.stdout)?.[1];
+		const found = /enola version (\S+)/.exec(`${out.stdout}\n${out.stderr}`)?.[1];
 		if (found !== PINNED_ENOLA) {
 			throw new SkeletonRefusal(
 				`Memento is pinned to Enola ${PINNED_ENOLA} and found ${found ?? "no version"}.`,

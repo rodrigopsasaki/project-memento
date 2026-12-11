@@ -10,6 +10,7 @@ export interface State {
 	readonly journal: Pick<Journal, "episodes" | "events">;
 	readonly held: Held;
 	readonly navigation: Navigation;
+	readonly declines: Journal["declines"];
 	readonly rejected: Journal["rejected"];
 	readonly intake: { readonly records: number; readonly removed: number };
 }
@@ -25,6 +26,7 @@ export function fold(lines: readonly IntakeLine[], readFile: FileReader = readDe
 		journal: { episodes: journal.episodes, events: journal.events },
 		held,
 		navigation: foldNavigation(journal.navigation),
+		declines: journal.declines,
 		rejected: journal.rejected,
 		intake: { records: lines.length, removed: journal.removed },
 	};

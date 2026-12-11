@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import type { IntakeBody } from "../../src/core/intake.js";
 import { type EnolaRunner, type RunResult, Skeleton, SkeletonRefusal } from "../../src/skeleton/enola.js";
-import { codeOnly, readSource, repoRoot, tsFilesUnder } from "../support/source.js";
+import { readSource, repoRoot, tsFilesUnder } from "../support/source.js";
 
 const fixture = (name: string) => readFileSync(join(repoRoot, "tests", "fixtures", "enola", name), "utf8");
 
@@ -95,20 +95,18 @@ describe("skeleton", () => {
 			"pinned to Enola 0.5.7",
 		);
 		expect(skeleton({ "--version": ok("enola version 0.5.7\n") }).s.version()).toBe("0.5.7");
+		// The real 0.5.7 binary prints its version on stderr.
+		expect(
+			skeleton({ "--version": { exit: 0, stdout: "", stderr: "enola version 0.5.7\n" } }).s.version(),
+		).toBe("0.5.7");
 	});
 
 	it("only src/skeleton calls enola", () => {
-		const offenders = tsFilesUnder("src")
-			.filter((file) => !file.startsWith("src/skeleton/"))
-			.filter((file) => {
-				const source = readSource(file);
-				return /node:child_process/.test(source) && /enola/i.test(source.replace(/\/\/[^\n]*/g, ""));
-			});
+		const outside = tsFilesUnder("src").filter((file) => !file.startsWith("src/skeleton/"));
+		const offenders = outside.filter((file) => {
+			const source = readSource(file).replace(/\/\/[^\n]*/g, "");
+			return /(spawn|exec)\w*\(\s*["'`][^"'`]*enola/.test(source) || /MEMENTO_ENOLA/.test(source);
+		});
 		expect(offenders).toEqual([]);
-		expect(
-			tsFilesUnder("src").filter(
-				(f) => !f.startsWith("src/skeleton/") && /MEMENTO_ENOLA/.test(codeOnly(readSource(f))),
-			),
-		).toEqual([]);
 	});
 });

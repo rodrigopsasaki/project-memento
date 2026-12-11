@@ -1,3 +1,4 @@
+import { spawnSync } from "node:child_process";
 // The command line. Every refusal is one sentence on stderr and a non-zero exit.
 import { readFileSync } from "node:fs";
 import { readDecisionRecords } from "../core/decision-record.js";
@@ -7,8 +8,10 @@ import { importDecisions } from "../folder/decisions.js";
 import { folderAt } from "../folder/paths.js";
 import { checkTwice, rebuild } from "../folder/state.js";
 import { currentEnvelope } from "../intake/envelope.js";
-import { IntakeRefusal, readLog, removeByHand, verifyChain } from "../intake/log.js";
+import { append, IntakeRefusal, readLog, removeByHand, verifyChain } from "../intake/log.js";
 import { exportTo, seal } from "../intake/seal.js";
+import { Skeleton, spawnEnola } from "../skeleton/enola.js";
+import { type HookEvent, runHook } from "./hooks.js";
 import { serveStdio } from "./mcp.js";
 import { Store } from "./store.js";
 
@@ -136,6 +139,22 @@ const commands: Record<string, Command> = {
 	},
 };
 
+function hookCwd(payload: string): string | undefined {
+	try {
+		const value: unknown = JSON.parse(payload);
+		if (typeof value === "object" && value !== null && "cwd" in value && typeof value.cwd === "string")
+			return value.cwd;
+	} catch {
+		return undefined;
+	}
+	return undefined;
+}
+
+function gitStatus(cwd: string): string {
+	const result = spawnSync("git", ["status", "--porcelain"], { cwd, encoding: "utf8" });
+	return result.status === 0 ? result.stdout : "";
+}
+
 function main(argv: readonly string[]): number {
 	const [name, ...args] = argv;
 	const command = name === undefined ? undefined : commands[name];
@@ -155,7 +174,22 @@ function main(argv: readonly string[]): number {
 }
 
 const argv = process.argv.slice(2);
-if (argv[0] === "mcp") {
+const HOOK_EVENTS: readonly HookEvent[] = ["session-start", "stop", "session-end", "user-prompt-submit"];
+const hookEvent = HOOK_EVENTS.find((event) => event === argv[1]);
+if (argv[0] === "hook" && hookEvent !== undefined) {
+	const payload = readFileSync(0, "utf8");
+	const cwd = hookCwd(payload) ?? process.cwd();
+	const f = folderAt(cwd);
+	const envelope = () => currentEnvelope(f.root, f.config, "claude-code-hook");
+	const said = runHook(hookEvent, payload, {
+		folder: f,
+		envelope,
+		skeleton: () => new Skeleton(cwd, spawnEnola, (body) => append(f.log, envelope(), body)),
+		changedFiles: () => gitStatus(cwd),
+	});
+	if (said !== "") process.stdout.write(`${said}\n`);
+	process.exitCode = 0;
+} else if (argv[0] === "mcp") {
 	const f = folder();
 	serveStdio(new Store(f, () => currentEnvelope(f.root, f.config, "claude-code-mcp"))).catch(
 		(error: unknown) => {

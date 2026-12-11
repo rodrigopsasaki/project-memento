@@ -103,6 +103,12 @@ export class Store {
 				text: `Not declared: ${parsed.error.issues[0]?.message}. A declaration needs the owner's words verbatim, or is an agent-reading that never binds.`,
 			};
 		}
+		if (parsed.data.offer?.answer === "no") {
+			return {
+				ok: true,
+				text: `Kept the owner's no for ${parsed.data.offer.key}. It will not be offered again.`,
+			};
+		}
 		const state = this.state();
 		const id = `dec-${seq}`;
 		const item = state.held.items.find((candidate) => candidate.declaration.id === id);
