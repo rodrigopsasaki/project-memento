@@ -1,0 +1,205 @@
+# Memento's first graph: the repository, the intake log, the pure core, and Memento holding its own
+# decisions. Drafted for Rodrigo's approval; nothing is built until he approves this file.
+interlock: graph@v0
+id: 0001-founding-and-core
+arc: found-memento
+
+ask: >
+  Found Memento: a repository on the stack in decision 0009 whose every input is written verbatim to
+  an append-only intake log before anything reads it, whose state is a pure fold of that log that
+  rebuilds identically on every run, whose invariants each have a named test, and which holds its
+  own decision records as its first declarations.
+
+derivation:
+  kind: model
+  model: claude-opus-5-5
+  prompt: HANDOFF.md of 2026-12-11, "Your first job", Graph A
+  with: AGENTS.md, docs/decisions 0001 to 0009, build plan v0.3 sections 4 to 7, the Enola spike notes
+
+authorization:
+  granted_by: Rodrigo Sasaki
+  approver: Rodrigo Sasaki. He approves every interlock graph himself before any node runs.
+
+read: >
+  Six nodes. The order follows decision 0003: the log exists before anything that could produce an
+  input, because an input received before the log exists is lost. The intake record's type lives in
+  src/core (the fold reads it and the core may import only zod and itself); writing and reading the
+  file lives in src/intake.
+
+  Four schema choices Rodrigo confirmed on 2026-12-11 at 18:42 UTC, after this graph was first
+  drafted: a record may have several justifications, each a set of supports that must all hold, and
+  it stands while one is whole (0005); learning how to find one's way is kept apart from what is
+  held and never changes it (0006); what is shown depends on who asks, what is enforced does not
+  (0007); standing is four separate things with no combined score (0008). Their records still say
+  "awaiting"; the scaffold node commits them with his confirmation recorded.
+
+  Out of scope here, as AGENTS.md says: sleep, the walk beyond follow, door forms other than
+  decision, more than one owner, the Enola adapter, the MCP tools and the hooks (Graph B). Where
+  sealed copies of the log go is Rodrigo's open decision; this graph builds the seal (a hash chain
+  and an export command) and sends nothing anywhere.
+
+gates:
+  - id: approved
+    kind: human
+
+nodes:
+  - id: scaffold
+    role: implementer
+    depends_on: []
+    acceptance: |
+      One package named memento (unpublished, "private": true) on strict TypeScript, ESM, Node 22 or later, pnpm,
+      tsup, Vitest and Biome, exactly as decision 0009 and AGENTS.md "Code rules" say. Runtime dependencies are zod
+      and nothing else yet; the MCP SDK arrives in Graph B. Scripts: `pnpm lint`, `pnpm typecheck`, `pnpm build`,
+      `pnpm test`, all green on the empty layout. The code rules are enforced by a gate, not by review: Biome
+      refuses `any` and non-null assertions, and wherever Biome has no rule for one (an `as` cast other than
+      `as const`), tests/boundary.test.ts refuses it in src.
+      The layout in AGENTS.md exists: src/core, src/intake, src/folder, src/skeleton, src/doors, tests. AGENTS.md,
+      HANDOFF.md and docs/ (decisions, plan, spikes) are committed as received, except that the status lines of
+      decisions 0005 to 0008 read "Decided by Rodrigo, 11 Dec 2026" (his confirmation at 18:42 UTC that day, in the
+      project thread), with the earlier "Proposed by Claude" kept beneath as history.
+      .gitignore excludes the intake log directory and the derived state, so neither can be committed by accident.
+      .interlock/config.yaml carries the four standing gates.
+      Named test in tests/boundary.test.ts: "src/core imports nothing outside itself and zod" (it reads every file
+      under src/core and fails on any other import specifier, including node: built-ins); "no as cast in src".
+    gates:
+      - id: core-boundary
+        kind: command
+        run: pnpm exec vitest run tests/boundary.test.ts
+        expect_output: 'Tests +[1-9][0-9]* passed'
+      - id: log-ignored
+        kind: command
+        run: git check-ignore -q .memento/intake/probe.jsonl && git check-ignore -q .memento/state.json
+
+  - id: intake-log
+    role: implementer
+    depends_on: [scaffold]
+    acceptance: |
+      The intake log and replay, as decision 0003 requires.
+      src/core/intake.ts: the intake record as a zod schema and a discriminated union. Every record has a sequence
+      number, the previous record's hash and its own, and an envelope with the Memento version, the configuration
+      hash, the repository commit (or "none"), the host, and the agent's model (or "none"). Kinds for now: hook
+      payload, tool call with its arguments, tool output, the owner's answer, clock reading, random seed, Enola
+      output, file contents read as a door, a marker (a hand removal), and an output Memento produced. Each body is
+      kept verbatim: the exact bytes received as a string, never a re-serialised object.
+      src/intake/: append writes one record before anything interprets it, opens the file for append only, and has
+      no code path that rewrites or truncates it. A torn last line (a process killed mid-write) is detected on read
+      and reported, never silently dropped or repaired. Every line read goes through the schema's guard.
+      `memento intake seal` writes the chain head (sequence and hash) and `memento intake export <dir>` copies the
+      log and its head to a directory given on the command line. Nothing is sent anywhere; where sealed copies live
+      is Rodrigo's decision.
+      `memento rebuild` deletes the derived state and rebuilds it from intake alone, with whatever fold exists (at
+      this node, an empty one), and prints the hash of the result.
+      Named tests in tests/intake.test.ts: "a record is appended before it is interpreted"; "the body is kept
+      byte for byte"; "the hash chain detects an edited record"; "a torn last line is reported, not dropped";
+      "a removal by hand leaves a marker the chain accepts"; "rebuild from intake is identical on every run" (rebuilds
+      the same invented log twenty times and compares bytes and hash).
+    gates:
+      - id: intake-tests
+        kind: command
+        run: pnpm exec vitest run tests/intake.test.ts
+        expect_output: 'Tests +[1-9][0-9]* passed'
+
+  - id: core-records
+    role: implementer
+    depends_on: [scaffold]
+    acceptance: |
+      The record schema as a pure core in src/core, each a zod schema and a discriminated union, so illegal states
+      cannot be represented: event (episode, time, kind, actor, body, anchors), episode (start, end, place,
+      participants), anchor (an Enola stamp with id, name, symbol kind and its hashes, or a path; with the last
+      status), declaration (the envelope from plan 5.1, with a decision body only: statement, move, what it touches,
+      reason), justification (0005: one or more, each a non-empty set of legs; a leg names an event or a declaration),
+      edge (relation, family, from, to, written by, legs, live or out), the relation registry (the seventeen entries of
+      plan 4.4 as data, each with family, endpoints, who may write it and when it goes out), outcome (held, failed,
+      deviated, already knew; and the items the decision stood on), standing (0008: authority, evidence,
+      applicability, effectiveness, as four separate fields with no combined value).
+      Whose words are whose is a type: the owner's word (verbatim), a landed file (with its author), an agent's
+      reading, a night proposal. Only the first two can carry binding authority; the type refuses the others.
+      Stamp status includes the statuses Enola 0.5.7 actually returns. `enola locate --help` lists current, rewritten,
+      moved, present, gone and ambiguous; the plan names five. The schema takes all six and the debrief says what
+      present means.
+      Named tests in tests/core-records.test.ts: "a justification with no legs cannot be constructed"; "an agent's
+      reading cannot carry binding authority"; "a night proposal cannot carry binding authority"; "standing has no
+      combined score"; "every registry entry names who may write it"; plus one rejected example per union. All on
+      invented owners and invented facts.
+    gates:
+      - id: core-records-tests
+        kind: command
+        run: pnpm exec vitest run tests/core-records.test.ts
+        expect_output: 'Tests +[1-9][0-9]* passed'
+
+  - id: fold
+    role: implementer
+    depends_on: [intake-log, core-records]
+    acceptance: |
+      The fold from intake to journal to held state, pure, in src/core/fold.ts. Intake records become events and
+      episodes; declaration events become held declarations and edges. The decision moves of plan 5.3 (new, replaces,
+      overrules, excepts, defers, retires) each write what that table says. A record stands while at least one of its
+      justifications has all its legs (0005); losing a leg flags it to be looked at again, losing every justification
+      takes it out. Time and randomness come only from intake records; there is no Date, Math.random, process or fs
+      in src/core.
+      Walk traces and navigation records, when they arrive, are folded into a separate value the held fold never
+      reads (0006); this node makes the separation structural, with no navigation content yet.
+      src/folder writes the derived state as one file (.memento/state.json) through a type guard on read. SQLite is
+      not used; the derived state stays a file until Rodrigo decides otherwise. `memento rebuild` now runs this fold.
+      Named tests in tests/fold.test.ts: "each move writes what plan 5.3 says"; "a record stands while one
+      justification is whole"; "losing every justification takes a record out"; "the same intake folds to the same
+      state, byte for byte, on every run" (a property test over generated invented intake).
+    gates:
+      - id: fold-tests
+        kind: command
+        run: pnpm exec vitest run tests/fold.test.ts
+        expect_output: 'Tests +[1-9][0-9]* passed'
+      - id: rebuild-deterministic
+        kind: command
+        run: pnpm build && node dist/cli.js rebuild --check-twice tests/fixtures/invented-intake.jsonl
+        expect_output: 'identical'
+
+  - id: invariant-tests
+    role: tester
+    depends_on: [fold]
+    acceptance: |
+      One named test per invariant in AGENTS.md, in tests/invariants.test.ts, titled by its number and its words,
+      on invented owners and invented facts:
+      1 "inputs are canonical: rebuilding from intake gives identical state";
+      2 "the core is pure: no disk, clock, process or network in src/core";
+      3 "the store calls no model during a session: no model client is a dependency or an import";
+      4 "whose words are whose is a type";
+      5 "nothing inferred binds without the owner's word";
+      6 "presentation and enforcement are independent": a minimal pure gate in src/core/gate.ts evaluates every
+        applicable declaration with authority for a matching action, and marking one "already knew" changes nothing
+        it returns;
+      7 "navigation never alters what is held": adding navigation records leaves the held state byte-identical;
+      8 "a record stands while one of its justifications has all its legs";
+      9 "standing has no combined score";
+      10 "structure is given, never learned: an anchor is an Enola stamp or a path";
+      11 "use it on itself" (filled by the next node; here it asserts the decisions directory exists).
+      A test may not be skipped, marked todo or weakened to pass.
+    gates:
+      - id: invariants
+        kind: command
+        run: pnpm exec vitest run tests/invariants.test.ts
+        expect_output: 'Tests +(1[1-9]|[2-9][0-9]) passed'
+
+  - id: decisions-as-declarations
+    role: implementer
+    depends_on: [invariant-tests]
+    acceptance: |
+      Memento holds its own decisions. `memento import decisions docs/decisions` reads each record as a landed file
+      (plan 5.6): its contents go into intake verbatim, then the fold makes a decision declaration from it, declared
+      by file, with the commit author as author. The status line decides authority: "Decided by Rodrigo" or
+      "accepted by Rodrigo" gives his word through a landed file; "Proposed ... Awaiting Rodrigo's word" gives an
+      agent's reading that is shown and never binds. A record with mixed status (0004, 0009) is split along its
+      status line and the debrief lists the split for Rodrigo to check. "Retire when" becomes the retire-when field.
+      `memento held` prints what is held, one line per declaration, with its authority.
+      Invariant test 11 now asserts that every file in docs/decisions is held after import, and that a rebuild from
+      intake gives the same set.
+      The real intake log from this import is not committed; tests use a copy of the decisions in a temporary folder.
+    gates:
+      - id: self-held
+        kind: command
+        run: pnpm build && node dist/cli.js import decisions docs/decisions --dry-run --json
+        expect_output: '"held": *9'
+      - id: invariant-11
+        kind: command
+        run: pnpm exec vitest run tests/invariants.test.ts -t "use it on itself"
+        expect_output: 'Tests +1 passed'

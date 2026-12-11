@@ -1,0 +1,20 @@
+interlock: arcs@v1
+repository: memento
+# Each arc's ask is Rodrigo's own typed words, verbatim. His words for this arc are in the design
+# conversation of 10 and 11 December 2026, which this session cannot read, so the ask is a placeholder
+# until he gives them or points to them.
+
+arcs:
+  - id: found-memento
+    title: Found Memento and close its first loop
+    ask: "(his own typed words in the design conversation of 2026-12-10 and 2026-12-11; not
+      available to the drafting session)"
+    ask_form: placeholder
+    source: HANDOFF.md of 2026-12-11, "Your first job"
+    graphs:
+      - memento/0001-founding-and-core
+      - memento/0002-first-loop
+    approved:
+      words: "just start please, approve what you need to"
+      source: 2026-12-11 18:57 UTC, Memento project chat (cmsg_013ScAf8wXDJJM5RPJzraV9eH6DtMtorjkRxvsuZ8TuGT2);
+        recorded as approval of graphs 0001 and 0002 as drafted

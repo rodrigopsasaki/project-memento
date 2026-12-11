@@ -1,0 +1,29 @@
+{
+	"name": "memento",
+	"version": "0.0.0",
+	"private": true,
+	"description": "A store an agent keeps with a person. Working title.",
+	"type": "module",
+	"engines": {
+		"node": ">=22"
+	},
+	"bin": {
+		"memento": "dist/cli.js"
+	},
+	"scripts": {
+		"lint": "biome check .",
+		"typecheck": "tsc --noEmit",
+		"build": "tsup",
+		"test": "vitest run"
+	},
+	"dependencies": {
+		"zod": "^4.6.7"
+	},
+	"devDependencies": {
+		"@biomejs/biome": "^2.6.10",
+		"@types/node": "^26.6.12",
+		"tsup": "^9.0.0",
+		"typescript": "^7.0.2",
+		"vitest": "^5.1.2"
+	}
+}

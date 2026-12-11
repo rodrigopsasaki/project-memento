@@ -1,0 +1,137 @@
+# Memento's second graph: the first loop (plan phase P1). Declare in one session, recall in the
+# next, report the outcome. Drafted for Rodrigo's approval; it depends on 0001 being cleared.
+interlock: graph@v0
+id: 0002-first-loop
+arc: found-memento
+
+ask: >
+  Close the loop once: Enola as the skeleton behind one adapter, four tools on a stdio MCP server
+  (where, declare for decisions, follow, outcome), a brief at session start and a debrief at
+  session end in Claude Code, installed and used on Memento itself and on phyxius, with no sleep
+  stage.
+
+derivation:
+  kind: model
+  model: claude-opus-5-5
+  prompt: HANDOFF.md of 2026-12-11, "Your first job", Graph B
+  with: build plan v0.3 sections 5.3, 5.5, 6 and 10 (P1), the Enola spike notes, `enola --help` 0.5.7
+
+authorization:
+  granted_by: Rodrigo Sasaki
+  approver: Rodrigo Sasaki. He approves every interlock graph himself before any node runs.
+
+read: >
+  Starts with a scout, because the handoff says to verify before trusting: Enola's commands and
+  flags, and the fields Claude Code passes to hooks and how a hook finds the session transcript.
+  The adapter and hook nodes build on what the scout found, not on the plan's description.
+
+  Checked on 2026-12-11 while drafting (enola-cli 0.5.7 from PyPI, isolated): `enola locate`
+  takes `--json`, `--names` and `--stamps <jsonl>` and reports current, rewritten, moved, present,
+  gone or ambiguous; `enola check` exits 0 clean, 1 regression, 2 error, 3 declined, and fails
+  nothing without `--fail-on`. Not checked: the Claude Code hook payloads.
+
+  The `install-and-use` node ends in a human gate: Rodrigo says when the week of use starts. The
+  bars for the run (what share of his hand-marked decisions must have been offered, how many
+  declines are too many) are his and are asked before that gate, never after the run.
+
+gates:
+  - id: approved
+    kind: human
+
+nodes:
+  - id: verify-hosts
+    role: scout
+    depends_on: []
+    acceptance: |
+      A written check, docs/spikes/<date>-hosts-verified.md, of what Graph B builds on, each item with the command or
+      page it came from and the version: Enola's commands, flags, JSON shapes and exit codes for `locate` (with
+      `--names` and `--stamps`), `baseline pin` and `check` (with `--json` and `--summary`), run against a scratch
+      clone of phyxius; and the Claude Code hook events Memento needs (SessionStart, SessionEnd, Stop,
+      UserPromptSubmit, PreToolUse, PostToolUse), the exact fields each passes on stdin, what a hook's stdout does
+      for each, and how a hook finds the session transcript. Anything the scout could not verify is listed as not
+      verified. Recorded payload samples land in tests/fixtures/hosts/ with invented content.
+      No code under src changes.
+    gates:
+      - id: spike-present
+        kind: command
+        run: test -s "$(ls docs/spikes/*-hosts-verified.md | tail -1)"
+
+  - id: enola-adapter
+    role: implementer
+    depends_on: [verify-hosts]
+    acceptance: |
+      src/skeleton/: the one place Enola is called, as an external binary pinned by version. On a version other than
+      the pinned one it refuses with a sentence. Every Enola output is written to intake verbatim before it is
+      parsed, and every parsed row goes through a type guard. Stamps: take a stamp for file:line or a name
+      (`enola locate --json`, `--names`); check a set of stamps (`--stamps`) and map each status to what plan 7.2
+      says to do. For gone, try the inner hash before anyone is asked (decision 0004). Change check: `enola check
+      --json` against the pin, its added and removed edges recorded as intake. A test fails if any file outside
+      src/skeleton spawns `enola`.
+      Named tests on recorded fixtures (from verify-hosts, invented code): "every status maps to its action";
+      "gone is retried against the inner hash"; "Enola output is intake before it is parsed"; "a different
+      Enola version is refused"; "only src/skeleton calls enola".
+    gates:
+      - id: adapter-tests
+        kind: command
+        run: pnpm exec vitest run tests/skeleton
+        expect_output: 'Tests +[1-9][0-9]* passed'
+
+  - id: mcp-tools
+    role: implementer
+    depends_on: [enola-adapter]
+    acceptance: |
+      A stdio MCP server in src/doors/mcp.ts with four tools, whose descriptions are the occasion statements of plan
+      5.5 (first drafts, kept as data so they can change without code):
+      `where`: what is held at an anchor and above it, what is missing, any open question.
+      `declare`, form decision only: the owner's words verbatim, the move (new, replaces, overrules, excepts, defers,
+      retires), what it touches, the reason; refuses without words from the owner or an explicit confirmation of the
+      agent's draft.
+      `follow`: from an item, its typed relations, each with the four standing dimensions beside it and the counts of
+      exits by family.
+      `outcome`: held, failed, deviated or already knew, a one-line note, and which items the decision stood on.
+      Every call and its arguments go into intake before they are handled; every response is logged as an output.
+      The server calls no model. MCP SDK is the second runtime dependency.
+      Named tests drive the server over stdio with an invented store: one per tool, plus "declare refuses an agent's
+      reading as the owner's word" and "already knew changes what where shows, never what the gate evaluates".
+    gates:
+      - id: mcp-tests
+        kind: command
+        run: pnpm exec vitest run tests/doors/mcp.test.ts
+        expect_output: 'Tests +[1-9][0-9]* passed'
+
+  - id: hooks
+    role: implementer
+    depends_on: [mcp-tools]
+    acceptance: |
+      Two Claude Code hooks in src/doors/hooks.ts, built on the payloads verify-hosts recorded.
+      Session start: refresh the Enola snapshot if stale, check the stamps in play, and print a brief of what is held
+      in this place. Session end: a debrief that offers at most three declarations, applying the suggestion rule of
+      plan 6.2 (fills a gap or touches something held; material; not a repeat; a pause). Every answer writes
+      something: yes or edit writes a declaration, no writes a decline that is never offered again, no answer
+      leaves a marker. Each payload goes into intake verbatim first. A hook never calls a model and never fails the
+      session: an error is journaled and the hook exits quietly.
+      Named tests replay the recorded payloads: "the brief names what is held here"; "the debrief offers at most
+      three"; "a declined offer is not offered again"; "no answer leaves a marker"; "a broken store does not break
+      the session".
+    gates:
+      - id: hook-tests
+        kind: command
+        run: pnpm exec vitest run tests/doors/hooks.test.ts
+        expect_output: 'Tests +[1-9][0-9]* passed'
+
+  - id: install-and-use
+    role: implementer
+    depends_on: [hooks]
+    acceptance: |
+      `memento install` writes the MCP server entry and the two hooks into a repository's Claude Code settings, shows
+      the diff and asks before writing; `memento uninstall` removes exactly what it added. Installed and smoke-tested
+      on a scratch copy first, then on this repository and on a local clone of phyxius, with Rodrigo's word for each.
+      Nothing is pushed or published. No sleep stage. The week of use, and the count of what got declared and what
+      was left for the night, start only after Rodrigo has set the bars and passed the gate below.
+    gates:
+      - id: install-roundtrip
+        kind: command
+        run: pnpm exec vitest run tests/doors/install.test.ts
+        expect_output: 'Tests +[1-9][0-9]* passed'
+      - id: bars-set-and-run-started
+        kind: human

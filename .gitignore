@@ -1,0 +1,4 @@
+node_modules/
+dist/
+# The intake log holds everything typed and every tool result. It is never committed (decision 0003).
+.memento/

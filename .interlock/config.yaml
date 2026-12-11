@@ -1,0 +1,26 @@
+# The standing table for Memento. Draft, for Rodrigo's approval with graph 0001.
+#
+# Every node in this repository carries these gates in addition to its own. A node may add gates and
+# may never remove one. AGENTS.md: all four green before every commit.
+
+interlock: config@v0
+
+standing_gates:
+  - id: lint
+    kind: command
+    run: pnpm lint
+  - id: typecheck
+    kind: command
+    run: pnpm typecheck
+  - id: build
+    kind: command
+    run: pnpm build
+  - id: test
+    kind: command
+    run: pnpm test
+  # Open: interlock's own table also carries `comments` and `debrief-valid`. Neither is in Memento's
+  # AGENTS.md, so neither is here until Rodrigo says whether Memento runs under the interlock runner
+  # with debriefs.
+
+substrate:
+  address: none
