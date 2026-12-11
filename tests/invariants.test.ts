@@ -1,15 +1,18 @@
 // One named test per invariant in AGENTS.md, on invented owners and invented facts.
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { cpSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { canonicalJson } from "../src/core/canonical.js";
 import { fold } from "../src/core/fold.js";
 import { gate } from "../src/core/gate.js";
+import { stands } from "../src/core/held.js";
 import { Anchor, Declaration, Standing } from "../src/core/records.js";
 import { entryFor } from "../src/core/registry.js";
-import { checkTwice } from "../src/folder/state.js";
-import { removeByHand } from "../src/intake/log.js";
+import { importDecisions } from "../src/folder/decisions.js";
+import { checkTwice, stateOf } from "../src/folder/state.js";
+import { readLog, removeByHand } from "../src/intake/log.js";
 import { InventedLog, ownerSays } from "./support/intake.js";
+import { scratchFolder } from "./support/invented.js";
 import { ownerDecision } from "./support/records.js";
 import { codeOnly, importSpecifiers, readSource, repoRoot, tsFilesUnder } from "./support/source.js";
 
@@ -158,6 +161,18 @@ describe("invariants", () => {
 	});
 
 	it("11 use it on itself", () => {
-		expect(existsSync(join(repoRoot, "docs", "decisions"))).toBe(true);
+		const scratch = scratchFolder();
+		cpSync(join(repoRoot, "docs", "decisions"), join(scratch.root, "docs", "decisions"), { recursive: true });
+		const records = readdirSync(join(scratch.root, "docs", "decisions")).filter((name) =>
+			/^\d{4}-.+\.md$/.test(name),
+		);
+		expect(records.length).toBeGreaterThan(0);
+		const imported = importDecisions(scratch, "docs/decisions", "2031-04-02T10:00:00.000Z", false);
+		const heldNumbers = new Set(
+			imported.state.held.items.filter(stands).map((item) => item.declaration.id.slice(4, 8)),
+		);
+		expect([...heldNumbers].sort()).toEqual(records.map((name) => name.slice(0, 4)).sort());
+		const rebuilt = readFileSync(scratch.state, "utf8");
+		expect(stateOf(readLog(scratch.log).lines).text).toBe(rebuilt);
 	});
 });

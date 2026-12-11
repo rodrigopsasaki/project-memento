@@ -2,6 +2,7 @@
 import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { canonicalJson } from "../core/canonical.js";
+import { readDecisionRecords } from "../core/decision-record.js";
 import { fold } from "../core/fold.js";
 import type { IntakeLine } from "../core/intake.js";
 import type { FileReader } from "../core/journal.js";
@@ -13,7 +14,7 @@ export interface Rebuilt {
 	readonly hash: string;
 }
 
-export function stateOf(lines: readonly IntakeLine[], readFile?: FileReader): Rebuilt {
+export function stateOf(lines: readonly IntakeLine[], readFile: FileReader = readDecisionRecords): Rebuilt {
 	const breaks = verifyChain(lines);
 	const first = breaks[0];
 	if (first !== undefined)

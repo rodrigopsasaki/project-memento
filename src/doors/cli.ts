@@ -1,5 +1,9 @@
 // The command line. Every refusal is one sentence on stderr and a non-zero exit.
 import { readFileSync } from "node:fs";
+import { readDecisionRecords } from "../core/decision-record.js";
+import { fold, type State } from "../core/fold.js";
+import { stands } from "../core/held.js";
+import { importDecisions } from "../folder/decisions.js";
 import { folderAt } from "../folder/paths.js";
 import { checkTwice, rebuild } from "../folder/state.js";
 import { IntakeRefusal, readLog, removeByHand, verifyChain } from "../intake/log.js";
@@ -32,7 +36,51 @@ function positional(args: readonly string[]): string[] {
 
 const folder = () => folderAt(process.cwd());
 
+function heldLines(state: State): string[] {
+	return state.held.items.map((item) => {
+		const mark = stands(item) ? (item.declaration.binding ? "binds" : "shown") : "out  ";
+		return `${mark}  ${item.declaration.id}  ${item.standing.authority}  ${item.declaration.body.statement}`;
+	});
+}
+
+function heldJson(state: State, files: readonly string[]): string {
+	const records = new Set(
+		state.held.items
+			.filter(stands)
+			.map((item) => /^dec-(\d{4})/.exec(item.declaration.id)?.[1])
+			.filter((n) => n !== undefined),
+	);
+	return JSON.stringify(
+		{
+			files: files.length,
+			held: records.size,
+			declarations: state.held.items.map((item) => ({
+				id: item.declaration.id,
+				statement: item.declaration.body.statement,
+				binding: item.declaration.binding,
+				authority: item.standing.authority,
+				stands: stands(item),
+			})),
+		},
+		null,
+		2,
+	);
+}
+
 const commands: Record<string, Command> = {
+	held: () => {
+		for (const line of heldLines(fold(readLog(folder().log).lines, readDecisionRecords))) out(line);
+		return 0;
+	},
+	import: (args) => {
+		const [what, directory] = positional(args);
+		if (what !== "decisions" || directory === undefined)
+			throw new IntakeRefusal("import takes: decisions <dir>.");
+		const result = importDecisions(folder(), directory, new Date().toISOString(), args.includes("--dry-run"));
+		if (args.includes("--json")) out(heldJson(result.state, result.files));
+		else for (const line of heldLines(result.state)) out(line);
+		return 0;
+	},
 	rebuild: (args) => {
 		const file = flag(args, "--check-twice");
 		if (file !== undefined) {
