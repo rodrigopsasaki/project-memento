@@ -5,6 +5,7 @@ import { readDecisionRecords } from "../core/decision-record.js";
 import { fold, type State } from "../core/fold.js";
 import { stands } from "../core/held.js";
 import { importDecisions } from "../folder/decisions.js";
+import { applyInstall, describePlan, planInstall, uninstall } from "../folder/install.js";
 import { folderAt } from "../folder/paths.js";
 import { checkTwice, rebuild } from "../folder/state.js";
 import { currentEnvelope } from "../intake/envelope.js";
@@ -74,6 +75,31 @@ function heldJson(state: State, files: readonly string[]): string {
 }
 
 const commands: Record<string, Command> = {
+	install: (args) => {
+		const root = process.cwd();
+		const cli = process.argv[1] ?? "memento";
+		const plan = planInstall(root, cli);
+		if (!args.includes("--yes")) {
+			out(describePlan(root, plan));
+			return 0;
+		}
+		applyInstall(root, plan);
+		out(
+			plan.length === 0
+				? "Nothing to change."
+				: `Installed: ${plan.map((f) => f.path.slice(root.length + 1)).join(", ")}.`,
+		);
+		return 0;
+	},
+	uninstall: () => {
+		const touched = uninstall(process.cwd());
+		out(
+			touched.length === 0
+				? "Memento was not installed here."
+				: `Removed what install added to ${touched.length} file(s).`,
+		);
+		return 0;
+	},
 	held: () => {
 		for (const line of heldLines(fold(readLog(folder().log).lines, readDecisionRecords))) out(line);
 		return 0;
