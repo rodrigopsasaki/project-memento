@@ -1,2 +1,106 @@
-// The command line. Later nodes add the commands.
-process.stdout.write("memento\n");
+// The command line. Every refusal is one sentence on stderr and a non-zero exit.
+import { readFileSync } from "node:fs";
+import { folderAt } from "../folder/paths.js";
+import { checkTwice, rebuild } from "../folder/state.js";
+import { IntakeRefusal, readLog, removeByHand, verifyChain } from "../intake/log.js";
+import { exportTo, seal } from "../intake/seal.js";
+
+type Command = (args: readonly string[]) => number;
+
+function out(line: string): void {
+	process.stdout.write(`${line}\n`);
+}
+
+function flag(args: readonly string[], name: string): string | undefined {
+	const index = args.indexOf(name);
+	return index === -1 ? undefined : args[index + 1];
+}
+
+function positional(args: readonly string[]): string[] {
+	const found: string[] = [];
+	for (let i = 0; i < args.length; i++) {
+		const arg = args[i];
+		if (arg === undefined) continue;
+		if (arg.startsWith("--")) {
+			if (!["--json", "--dry-run"].includes(arg)) i++;
+			continue;
+		}
+		found.push(arg);
+	}
+	return found;
+}
+
+const folder = () => folderAt(process.cwd());
+
+const commands: Record<string, Command> = {
+	rebuild: (args) => {
+		const file = flag(args, "--check-twice");
+		if (file !== undefined) {
+			const result = checkTwice(readFileSync(file, "utf8"));
+			out(`${result.identical ? "identical" : "different"} ${result.first.hash} ${result.second.hash}`);
+			return result.identical ? 0 : 1;
+		}
+		out(rebuild(folder()).hash);
+		return 0;
+	},
+	intake: (args) => {
+		const [sub, ...rest] = args;
+		const f = folder();
+		switch (sub) {
+			case "verify": {
+				const read = readLog(f.log);
+				const breaks = verifyChain(read.lines);
+				for (const b of breaks) out(`record ${b.seq}: ${b.because}`);
+				if (read.torn !== undefined) out(`line ${read.torn.lineNumber} is torn`);
+				out(`${read.lines.length} records, ${breaks.length} breaks${read.torn ? ", torn tail" : ""}`);
+				return breaks.length === 0 && read.torn === undefined ? 0 : 1;
+			}
+			case "seal": {
+				const s = seal(f.log, f.seal);
+				out(`sealed ${s.records} records at ${s.hash}`);
+				return 0;
+			}
+			case "export": {
+				const [destination] = positional(rest);
+				if (destination === undefined) throw new IntakeRefusal("Name the directory to export to.");
+				const s = exportTo(f.log, f.seal, destination);
+				out(`exported ${s.records} records sealed at ${s.hash} to ${destination}`);
+				return 0;
+			}
+			case "remove": {
+				const [seqText] = positional(rest);
+				const by = flag(rest, "--by");
+				const because = flag(rest, "--because");
+				const seq = Number(seqText);
+				if (!Number.isInteger(seq) || by === undefined || because === undefined) {
+					throw new IntakeRefusal("A removal names the record, --by who and --because why.");
+				}
+				removeByHand(f.log, seq, by, because);
+				out(`record ${seq} removed by ${by}`);
+				return 0;
+			}
+			default:
+				throw new IntakeRefusal("intake takes verify, seal, export <dir> or remove <seq> --by --because.");
+		}
+	},
+};
+
+function main(argv: readonly string[]): number {
+	const [name, ...args] = argv;
+	const command = name === undefined ? undefined : commands[name];
+	if (command === undefined) {
+		process.stderr.write(`memento: commands are ${Object.keys(commands).join(", ")}.\n`);
+		return 2;
+	}
+	try {
+		return command(args);
+	} catch (error) {
+		if (error instanceof IntakeRefusal) {
+			process.stderr.write(`memento: ${error.message}\n`);
+			return 1;
+		}
+		throw error;
+	}
+}
+
+process.exitCode = main(process.argv.slice(2));
