@@ -44,7 +44,7 @@ function isOurs(command: string | undefined): boolean {
 	return command?.includes(MARK) === true;
 }
 
-export function planInstall(root: string, cli: string): PlannedFile[] {
+export function planInstall(root: string, cli: string, enola?: string): PlannedFile[] {
 	const quote = (s: string) => (/^[\w./-]+$/.test(s) ? s : `'${s.replaceAll("'", "'\\''")}'`);
 	const settingsPath = join(root, ".claude", "settings.json");
 	const settingsBefore = read(settingsPath);
@@ -53,8 +53,9 @@ export function planInstall(root: string, cli: string): PlannedFile[] {
 	for (const [event, name] of HOOKS) {
 		const groups = z.array(HookGroup).parse(hooks[event] ?? []);
 		const kept = groups.filter((group) => !group.hooks.some((h) => isOurs(h.command)));
+		const env = enola === undefined ? "" : `MEMENTO_ENOLA=${quote(enola)} `;
 		kept.push({
-			hooks: [{ type: "command", command: `node ${quote(cli)} hook ${name} # ${MARK}`, timeout: 30 }],
+			hooks: [{ type: "command", command: `${env}node ${quote(cli)} hook ${name} # ${MARK}`, timeout: 30 }],
 		});
 		hooks[event] = kept;
 	}
@@ -62,7 +63,7 @@ export function planInstall(root: string, cli: string): PlannedFile[] {
 	const mcpBefore = read(mcpPath);
 	const mcp = object(mcpBefore, mcpPath);
 	const servers = Json.parse(mcp.mcpServers ?? {});
-	servers.memento = { command: "node", args: [cli, "mcp"] };
+	servers.memento = { command: "node", args: [cli, "mcp", "--root", root] };
 	const ignorePath = join(root, ".gitignore");
 	const ignoreBefore = read(ignorePath);
 	const present = new Set((ignoreBefore ?? "").split("\n").map((l) => l.trim()));

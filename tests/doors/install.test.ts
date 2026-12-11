@@ -29,6 +29,17 @@ describe("install", () => {
 		expect(existsSync(join(root, ".claude"))).toBe(false);
 	});
 
+	it("names Enola for the hooks when told where it is, and the repository for the server", () => {
+		const root = repo({});
+		const plan = planInstall(root, CLI, "/opt/invented/bin/enola");
+		const settings = plan.find((f) => f.path.endsWith("settings.json"))?.after ?? "";
+		expect(settings).toContain(
+			"MEMENTO_ENOLA=/opt/invented/bin/enola node /opt/invented/memento/dist/cli.js hook stop",
+		);
+		const mcp = JSON.parse(plan.find((f) => f.path.endsWith(".mcp.json"))?.after ?? "{}");
+		expect(mcp.mcpServers.memento.args).toEqual([CLI, "mcp", "--root", root]);
+	});
+
 	it("adds its hooks and server beside what is already there", () => {
 		const root = repo({ ".claude/settings.json": theirSettings, ".mcp.json": theirMcp });
 		applyInstall(root, planInstall(root, CLI));

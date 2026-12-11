@@ -14,6 +14,7 @@ import { exportTo, seal } from "../intake/seal.js";
 import { Skeleton, spawnEnola } from "../skeleton/enola.js";
 import { type HookEvent, runHook } from "./hooks.js";
 import { serveStdio } from "./mcp.js";
+import { Bars, describeTrial, HAND_MARK, TRIAL_BARS, trialOf } from "./report.js";
 import { Store } from "./store.js";
 
 type Command = (args: readonly string[]) => number;
@@ -75,10 +76,48 @@ function heldJson(state: State, files: readonly string[]): string {
 }
 
 const commands: Record<string, Command> = {
+	mark: (args) => {
+		const [text] = positional(args);
+		const offered = flag(args, "--offered");
+		if (text === undefined || (offered !== "yes" && offered !== "no")) {
+			throw new IntakeRefusal(
+				'mark takes the decision in quotes and --offered yes or no, as in: memento mark "harbour never imports lanterns" --offered no',
+			);
+		}
+		const f = folder();
+		append(f.log, currentEnvelope(f.root, f.config, "cli"), {
+			kind: "owner-answer",
+			offer: HAND_MARK,
+			answer: JSON.stringify({ text, offered: offered === "yes" }),
+		});
+		out("Marked.");
+		return 0;
+	},
+	bars: (args) => {
+		const offered = Number(flag(args, "--offered"));
+		const declines = Number(flag(args, "--declines"));
+		const parsed = Bars.safeParse({ offeredShare: offered, maxDeclineShare: declines });
+		if (!parsed.success)
+			throw new IntakeRefusal(
+				"bars takes --offered and --declines as shares between 0 and 1, as in: memento bars --offered 0.7 --declines 0.4",
+			);
+		const f = folder();
+		append(f.log, currentEnvelope(f.root, f.config, "cli"), {
+			kind: "owner-answer",
+			offer: TRIAL_BARS,
+			answer: JSON.stringify(parsed.data),
+		});
+		out(describeTrial(trialOf(readLog(f.log).lines)));
+		return 0;
+	},
+	report: () => {
+		out(describeTrial(trialOf(readLog(folder().log).lines)));
+		return 0;
+	},
 	install: (args) => {
 		const root = process.cwd();
 		const cli = process.argv[1] ?? "memento";
-		const plan = planInstall(root, cli);
+		const plan = planInstall(root, cli, flag(args, "--enola"));
 		if (!args.includes("--yes")) {
 			out(describePlan(root, plan));
 			return 0;
@@ -216,7 +255,8 @@ if (argv[0] === "hook" && hookEvent !== undefined) {
 	if (said !== "") process.stdout.write(`${said}\n`);
 	process.exitCode = 0;
 } else if (argv[0] === "mcp") {
-	const f = folder();
+	// Claude Code may start the server from any directory, so install names the repository with --root.
+	const f = folderAt(flag(argv, "--root") ?? process.cwd());
 	serveStdio(new Store(f, () => currentEnvelope(f.root, f.config, "claude-code-mcp"))).catch(
 		(error: unknown) => {
 			process.stderr.write(`memento mcp: ${error instanceof Error ? error.message : String(error)}\n`);

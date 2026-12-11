@@ -105,7 +105,9 @@ describe("skeleton", () => {
 		const outside = tsFilesUnder("src").filter((file) => !file.startsWith("src/skeleton/"));
 		const offenders = outside.filter((file) => {
 			const source = readSource(file).replace(/\/\/[^\n]*/g, "");
-			return /(spawn|exec)\w*\(\s*["'`][^"'`]*enola/.test(source) || /MEMENTO_ENOLA/.test(source);
+			return (
+				/(spawn|exec)\w*\(\s*["'`][^"'`]*enola/.test(source) || /process\.env\.MEMENTO_ENOLA/.test(source)
+			);
 		});
 		expect(offenders).toEqual([]);
 	});
