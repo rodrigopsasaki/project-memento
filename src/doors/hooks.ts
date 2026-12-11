@@ -191,7 +191,13 @@ function stop(payload: string, deps: HookDeps, write: Write): string {
 	if (skeleton !== undefined) {
 		try {
 			change = skeleton.changeCheck();
-		} catch {
+		} catch (error) {
+			// Without the check the debrief still sees touched files; the reason is kept for whoever looks.
+			write({
+				kind: "output",
+				to: "hook:error",
+				body: error instanceof Error ? error.message : String(error),
+			});
 			change = undefined;
 		}
 	}

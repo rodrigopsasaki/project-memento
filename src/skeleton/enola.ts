@@ -65,7 +65,12 @@ const StampsOutput = z.looseObject({
 const EnolaEdge = z.looseObject({ source: z.string(), kind: z.string(), target: z.string() });
 const CheckOutput = z.looseObject({
 	status: z.string(),
-	diff: z.looseObject({ edges_added: z.array(EnolaEdge), edges_removed: z.array(EnolaEdge) }).optional(),
+	diff: z
+		.looseObject({
+			edges_added: z.array(EnolaEdge).default([]),
+			edges_removed: z.array(EnolaEdge).default([]),
+		})
+		.optional(),
 });
 
 const FactLine = z.looseObject({

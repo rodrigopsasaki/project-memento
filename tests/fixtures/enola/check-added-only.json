@@ -1,0 +1,194 @@
+{
+  "status": "clean",
+  "policy": {
+    "fail_explainers": null,
+    "min_confidence": 1,
+    "warn_only": false
+  },
+  "census": {
+    "recorded": true,
+    "files_excluded_by_ignore": 0,
+    "dirs_excluded_by_ignore": 1,
+    "dead_exemptions": 0,
+    "unused_suppressions": 0,
+    "dynamic_feature_classes": 0
+  },
+  "resolved": [
+    {
+      "title": "Dead code candidate: function src/lanterns.lightWick",
+      "source": "dead-code",
+      "description": "function \"src/lanterns.lightWick\" is isolated — nothing in the snapshot graph references it (medium confidence). References are matched by short name and biased conservative, so verify against dynamic/reflective dispatch and consumers outside the snapshot before removing.",
+      "confidence": 0.6,
+      "evidence": [
+        {
+          "file": "src/lanterns/wick.ts",
+          "symbol": "src/lanterns.lightWick",
+          "detail": "function · isolated · src/lanterns/wick.ts:1",
+          "line": 1,
+          "end_line": 3
+        },
+        {
+          "symbol": "src/lanterns.lightWick",
+          "detail": "exported — may be used outside this snapshot; verify before removal"
+        }
+      ],
+      "suggested_actions": [
+        "Confirm no dynamic/reflective or out-of-snapshot callers, then remove the symbol"
+      ]
+    }
+  ],
+  "package_metrics": {
+    "before": {
+      "analyzed": 0,
+      "avg_instability": 0,
+      "avg_distance": 0,
+      "off_main_sequence": 0
+    },
+    "after": {
+      "analyzed": 0,
+      "avg_instability": 0,
+      "avg_distance": 0,
+      "off_main_sequence": 0
+    },
+    "worsened": 0,
+    "improved": 0
+  },
+  "edges_added": 3,
+  "edges_removed": 0,
+  "facts_added": 4,
+  "facts_removed": 0,
+  "facts_changed": 0,
+  "added_by_kind": {
+    "dependency": 1,
+    "file_ref": 2,
+    "symbol": 1
+  },
+  "edge_kinds_added": {
+    "calls": 1,
+    "declares": 1,
+    "imports": 1
+  },
+  "diff": {
+    "baseline_repo": "/home/ada/harbour",
+    "current_repo": "/home/ada/harbour",
+    "baseline_generated_at": "2026-12-11T20:19:29Z",
+    "current_generated_at": "2026-12-11T20:19:30Z",
+    "comparability": {
+      "comparable": true
+    },
+    "facts_added": [
+      {
+        "kind": "dependency",
+        "name": "src/harbour -\u003e src/lanterns/wick",
+        "file": "src/harbour/lamp.ts",
+        "line": 1,
+        "repo": "harbour",
+        "props": {
+          "import_file": "src/lanterns/wick.ts",
+          "language": "typescript",
+          "source": "internal"
+        },
+        "relations": [
+          {
+            "kind": "imports",
+            "target": "src/lanterns/wick"
+          }
+        ],
+        "id": "dffbb8d068cbebcd790a08db587c657a"
+      },
+      {
+        "kind": "file_ref",
+        "name": "src/harbour/lamp.ts",
+        "file": "src/harbour/lamp.ts",
+        "line": 1,
+        "repo": "harbour",
+        "props": {
+          "language": "typescript"
+        },
+        "relations": [
+          {
+            "kind": "calls",
+            "target": "src/lanterns.lightWick"
+          }
+        ],
+        "id": "757ab0cd4360120aa271ae04786ae5a3"
+      },
+      {
+        "kind": "file_ref",
+        "name": "src/lanterns/wick.ts",
+        "file": "src/lanterns/wick.ts",
+        "line": 1,
+        "repo": "harbour",
+        "props": {
+          "language": "typescript"
+        },
+        "id": "6891fffc1a1abbe073cc80474c272ff6"
+      },
+      {
+        "kind": "symbol",
+        "name": "src/harbour.lamp",
+        "file": "src/harbour/lamp.ts",
+        "line": 2,
+        "end_line": 2,
+        "repo": "harbour",
+        "props": {
+          "body_hash": "69fc4a9387dedb5d",
+          "exported": true,
+          "language": "typescript",
+          "symbol_kind": "variable"
+        },
+        "relations": [
+          {
+            "kind": "declares",
+            "target": "src/harbour"
+          }
+        ],
+        "id": "bb91171649865a0607b0c63e8fd86d3e"
+      }
+    ],
+    "edges_added": [
+      {
+        "source": "src/harbour -\u003e src/lanterns/wick",
+        "kind": "imports",
+        "target": "src/lanterns/wick",
+        "repo": "harbour"
+      },
+      {
+        "source": "src/harbour.lamp",
+        "kind": "declares",
+        "target": "src/harbour",
+        "repo": "harbour"
+      },
+      {
+        "source": "src/harbour/lamp.ts",
+        "kind": "calls",
+        "target": "src/lanterns.lightWick",
+        "repo": "harbour"
+      }
+    ],
+    "findings_resolved": [
+      {
+        "title": "Dead code candidate: function src/lanterns.lightWick",
+        "source": "dead-code",
+        "description": "function \"src/lanterns.lightWick\" is isolated — nothing in the snapshot graph references it (medium confidence). References are matched by short name and biased conservative, so verify against dynamic/reflective dispatch and consumers outside the snapshot before removing.",
+        "confidence": 0.6,
+        "evidence": [
+          {
+            "file": "src/lanterns/wick.ts",
+            "symbol": "src/lanterns.lightWick",
+            "detail": "function · isolated · src/lanterns/wick.ts:1",
+            "line": 1,
+            "end_line": 3
+          },
+          {
+            "symbol": "src/lanterns.lightWick",
+            "detail": "exported — may be used outside this snapshot; verify before removal"
+          }
+        ],
+        "suggested_actions": [
+          "Confirm no dynamic/reflective or out-of-snapshot callers, then remove the symbol"
+        ]
+      }
+    ]
+  }
+}

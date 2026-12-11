@@ -90,6 +90,13 @@ describe("skeleton", () => {
 		expect(change.removed.length).toBeGreaterThan(0);
 	});
 
+	it("a check with only additions is read, as the real 0.5.7 prints it", () => {
+		const { s } = skeleton({ "check --json .": ok(fixture("check-added-only.json")) });
+		const change = s.changeCheck();
+		expect(change.added.map((e) => e.kind).sort()).toEqual(["calls", "declares", "imports"]);
+		expect(change.removed).toEqual([]);
+	});
+
 	it("a different Enola version is refused", () => {
 		expect(() => skeleton({ "--version": ok("enola version 0.6.0\n") }).s.version()).toThrow(
 			"pinned to Enola 0.5.7",
