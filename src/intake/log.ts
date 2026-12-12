@@ -9,6 +9,7 @@ import {
 	openSync,
 	readFileSync,
 	renameSync,
+	unlinkSync,
 	writeSync,
 } from "node:fs";
 import { dirname } from "node:path";
@@ -107,30 +108,39 @@ export function head(lines: readonly IntakeLine[]): { seq: number; hash: string 
 
 /** Write one record at the end of the log, before anything interprets it. Returns the record as written. */
 export function append(path: string, envelope: Envelope, body: IntakeBody): IntakeRecord {
-	const read = readLog(path);
-	if (read.torn !== undefined) {
-		throw new IntakeRefusal(
-			`The intake log's last line (${read.torn.lineNumber}) is torn, so nothing more is appended until someone looks at it by hand.`,
-		);
-	}
-	const top = head(read.lines);
-	const seq = top.seq + 1;
-	const record: IntakeRecord = {
-		seq,
-		prev: top.hash,
-		hash: recordHash(seq, top.hash, envelope, body),
-		envelope,
-		body,
-	};
+	const [record] = appendMany(path, envelope, [body]);
+	if (!record) throw new IntakeRefusal("No intake record was appended.");
+	return record;
+}
+
+// Hooks and agent servers share a hash chain. Hold the same writer lock from reading its head
+// through fsync, including during a manual removal. Never steal a live or uncertain lock.
+function withWriter<T>(path: string, action: () => T): T {
 	mkdirSync(dirname(path), { recursive: true });
-	const fd = openSync(path, "a");
+	const lock = `${path}.writer`;
+	const deadline = Date.now() + 10000;
+	const wait = new Int32Array(new SharedArrayBuffer(4));
+	let fd: number;
+	for (;;) {
+		try {
+			fd = openSync(lock, "wx");
+			break;
+		} catch (error) {
+			if (!(error instanceof Error && "code" in error && error.code === "EEXIST")) throw error;
+			if (Date.now() >= deadline)
+				throw new IntakeRefusal(
+					`Intake writer busy. Check the PID in ${lock} before clearing an abandoned lock.`,
+				);
+			Atomics.wait(wait, 0, 0, 20);
+		}
+	}
 	try {
-		writeSync(fd, `${JSON.stringify(record)}\n`);
-		fsyncSync(fd);
+		writeSync(fd, String(process.pid));
+		return action();
 	} finally {
 		closeSync(fd);
+		unlinkSync(lock);
 	}
-	return record;
 }
 
 /**
@@ -139,6 +149,10 @@ export function append(path: string, envelope: Envelope, body: IntakeBody): Inta
  */
 export function appendMany(path: string, envelope: Envelope, bodies: readonly IntakeBody[]): IntakeRecord[] {
 	if (bodies.length === 0) return [];
+	return withWriter(path, () => appendLocked(path, envelope, bodies));
+}
+
+function appendLocked(path: string, envelope: Envelope, bodies: readonly IntakeBody[]): IntakeRecord[] {
 	const read = readLog(path);
 	if (read.torn !== undefined) {
 		throw new IntakeRefusal(
@@ -175,6 +189,10 @@ export function appendMany(path: string, envelope: Envelope, bodies: readonly In
  * who removed it and why. This is the only rewrite of the log, and it is never done by anything automatic.
  */
 export function removeByHand(path: string, seq: number, by: string, because: string): void {
+	withWriter(path, () => removeLocked(path, seq, by, because));
+}
+
+function removeLocked(path: string, seq: number, by: string, because: string): void {
 	const read = readLog(path);
 	if (read.torn !== undefined)
 		throw new IntakeRefusal("The intake log's last line is torn; look at it first.");

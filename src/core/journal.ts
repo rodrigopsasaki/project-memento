@@ -112,7 +112,7 @@ const SessionPayload = z.looseObject({
 	model: z.string().optional(),
 });
 
-const NAVIGATION_TOOLS = new Set(["where", "follow"]);
+const NAVIGATION_TOOLS = new Set(["where", "follow", "start_walk", "climb", "walk_note", "connect_steps"]);
 
 function parseJson(text: string): unknown {
 	try {
@@ -241,6 +241,8 @@ export function foldJournal(lines: readonly IntakeLine[], readFile: FileReader =
 				break;
 			}
 			case "tool-output":
+				if (body.tool === "climb")
+					navigation.push({ intake: record.seq, tool: "climb-result", args: body.output });
 				event(record, "saw", "memento", body.output);
 				break;
 			case "owner-answer": {

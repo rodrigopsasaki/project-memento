@@ -3,7 +3,7 @@
 // told to. Uninstall removes exactly what install added: it restores a file it changed if nobody touched it
 // since, and otherwise takes out only its own entries.
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { z } from "zod";
 
 const MARK = "memento hook";
@@ -44,8 +44,10 @@ function isOurs(command: string | undefined): boolean {
 	return command?.includes(MARK) === true;
 }
 
-export function planInstall(root: string, cli: string, enola?: string): PlannedFile[] {
+export function planInstall(root: string, cli: string, enola?: string, walkRoot?: string): PlannedFile[] {
 	const quote = (s: string) => (/^[\w./-]+$/.test(s) ? s : `'${s.replaceAll("'", "'\\''")}'`);
+	const shared = walkRoot === undefined ? undefined : resolve(root, walkRoot);
+	const sharedHook = shared === undefined ? "" : ` --walk-root ${quote(shared)}`;
 	const settingsPath = join(root, ".claude", "settings.json");
 	const settingsBefore = read(settingsPath);
 	const settings = object(settingsBefore, settingsPath);
@@ -55,7 +57,13 @@ export function planInstall(root: string, cli: string, enola?: string): PlannedF
 		const kept = groups.filter((group) => !group.hooks.some((h) => isOurs(h.command)));
 		const env = enola === undefined ? "" : `MEMENTO_ENOLA=${quote(enola)} `;
 		kept.push({
-			hooks: [{ type: "command", command: `${env}node ${quote(cli)} hook ${name} # ${MARK}`, timeout: 30 }],
+			hooks: [
+				{
+					type: "command",
+					command: `${env}node ${quote(cli)} hook ${name}${sharedHook} # ${MARK}`,
+					timeout: 30,
+				},
+			],
 		});
 		hooks[event] = kept;
 	}
@@ -63,7 +71,11 @@ export function planInstall(root: string, cli: string, enola?: string): PlannedF
 	const mcpBefore = read(mcpPath);
 	const mcp = object(mcpBefore, mcpPath);
 	const servers = Json.parse(mcp.mcpServers ?? {});
-	servers.memento = { command: "node", args: [cli, "mcp", "--root", root] };
+	servers.memento = {
+		command: "node",
+		args: [cli, "mcp", "--root", root, ...(shared ? ["--walk-root", shared] : [])],
+		...(enola ? { env: { MEMENTO_ENOLA: enola } } : {}),
+	};
 	const ignorePath = join(root, ".gitignore");
 	const ignoreBefore = read(ignorePath);
 	const present = new Set((ignoreBefore ?? "").split("\n").map((l) => l.trim()));
@@ -116,7 +128,17 @@ export function applyInstall(root: string, plan: readonly PlannedFile[]): void {
 		: [];
 	const files = [
 		...previous.filter((p) => !plan.some((f) => f.path === p.path)),
-		...plan.map((f) => ({ path: f.path, before: f.before, after: f.after })),
+		...plan.map((file) => {
+			const old = previous.find((p) => p.path === file.path);
+			if (!old) return file;
+			const before =
+				file.before === old.after
+					? old.before
+					: file.before === null
+						? null
+						: removeOurs(file.path, file.before);
+			return { ...file, before };
+		}),
 	];
 	mkdirSync(dirname(recordPath(root)), { recursive: true });
 	writeFileSync(recordPath(root), `${JSON.stringify({ files }, null, 2)}\n`);

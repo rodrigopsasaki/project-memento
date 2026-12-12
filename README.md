@@ -8,20 +8,21 @@ what Memento is and the rules it keeps. `docs/decisions/` holds what has been de
 
 ## What you get today
 
-- **Four tools for the agent:** `where` (what is decided here), `declare` (record your decision
+- **Decision tools:** `where` (what is decided here), `declare` (record your decision
   in your words), `follow` (what a decision rests on) and `outcome` (did acting on it work).
+- **Walk tools** let an agent start a question, explore code and history across checkouts, locate symbols, connect evidence, and leave a portrait or an open question.
 - **A brief** when a Claude Code session starts.
 - **One debrief per session.** After a turn that changed the code's structure, or touched a file
   a decision covers, the agent may offer up to three decisions to record. Say yes, edit or no. A no
   is never offered again.
 - **A trial report** that compares what was offered with the decisions you noticed yourself.
 
-No model is called by Memento itself. Everything it receives goes into `.memento/intake/log.jsonl`
+Only an explicit offline sleep command can call a model. Everything it receives goes into `.memento/intake/log.jsonl`
 in the repository, which git ignores.
 
 ## Install
 
-You need Node 22 or later, pnpm, git and Python with pip.
+You need Node 22 or later and Git. Building the source package uses pnpm. Enola 0.5.7 supplies working-tree symbol lookups and structural change hooks.
 
 1. Get Memento and build it, in any folder you like:
 
@@ -60,6 +61,53 @@ To bring Memento's own decisions in, run this inside the Memento checkout once i
 node dist/cli.js import decisions docs/decisions
 node dist/cli.js held
 ```
+
+## Install the CLI from a local package
+
+From this checkout, run `pnpm install --frozen-lockfile` and `pnpm pack`. The pack step builds the executable.
+In a tools directory, run `npm install /absolute/path/to/memento-0.0.0.tgz`. Use its
+`node_modules/.bin/memento` executable from the repository where you want the hooks.
+Run `memento install` to preview, then `memento install --yes` to apply
+(using the full executable path if it is outside your PATH).
+
+## Investigate across repositories
+
+Use one shared directory for the walks that belong together. Run the following in each participating
+checkout, pointing both at the same directory. Each project's decisions and hooks stay scoped to that
+checkout. The shared directory can live outside every repository.
+
+```sh
+memento install --yes --walk-root ~/memento-walks
+```
+
+Claude Code uses the installed MCP configuration. Other stdio MCP clients can launch
+`memento mcp --root /absolute/path/to/checkout --walk-root /absolute/shared/directory`.
+Agents with a shell can inspect the same schemas with `memento tools` and call them directly:
+
+```sh
+memento call start_walk '{"question":"Where does the reader choose the unit?"}' --walk-root ~/memento-walks
+```
+
+Use the IDs returned by each call. In MCP the following are individual tools.
+
+| Tool | When to use it |
+| --- | --- |
+| `start_walk` | Open an investigation with a question. |
+| `climb` | Give a walk ID and the next question. Optionally name the relation family in `via`. Start at a Git tree, open a file, search for a literal `term`, inspect file history or read a commit message. Give `from` to branch from any earlier step. Give a local checkout path in `repository` to cross repositories. |
+| `connect_steps` | Link two visited steps, within or across walks. Explain the shared concern in `reason`. |
+| `walk_note` | Attach an agent observation, hypothesis, open question, dead end or portrait to a walk or step. |
+| `recall_walk` | List walks, search questions and notes, or resume by walk or step ID. A step ID retrieves saved evidence after the checkout moves or disappears. |
+
+A climb reads a committed revision by default. A child inherits its parent's revision in the same
+checkout. A new checkout starts at HEAD. Use `view: "symbol"` with a name in `term` for an Enola
+working-tree stamp. Memento labels that evidence separately. Git views return up to 60 rows at a
+time and a next offset. A visit to the same path at the same revision in the same checkout reveals
+earlier walks through it. Use an explicit link when the same concern spans different paths or revisions.
+
+Run `memento sleep walks --root ~/memento-walks` to digest visited walks and their notes. Add
+`--exchange /path/to/exchange` for a file-based model exchange. A hint must cite steps from at
+least two walks. `recall_walk` shows those citations. The next agent decides whether the hint helps.
+History sleep remains available with `memento sleep`.
 
 ## During the trial
 

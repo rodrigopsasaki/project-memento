@@ -1,12 +1,14 @@
 import { spawnSync } from "node:child_process";
 // The command line. Every refusal is one sentence on stderr and a non-zero exit.
 import { readFileSync, statSync } from "node:fs";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { readDecisionRecords } from "../core/decision-record.js";
 import { fold, type State } from "../core/fold.js";
 import { stands } from "../core/held.js";
 import { NIGHT_OFFER } from "../core/journal.js";
 import { NightAnswer, NightParams } from "../core/night.js";
+import { WalkTools } from "../core/walks.js";
 import { importDecisions } from "../folder/decisions.js";
 import { applyInstall, describePlan, planInstall, uninstall } from "../folder/install.js";
 import { folderAt } from "../folder/paths.js";
@@ -17,9 +19,10 @@ import { exportTo, seal } from "../intake/seal.js";
 import { importHistory } from "../night/history.js";
 import { claudeAdapter, exchangeAdapter, type ModelAdapter } from "../night/model.js";
 import { check, sleep } from "../night/run.js";
+import { sleepWalks } from "../night/walks.js";
 import { Skeleton, spawnEnola } from "../skeleton/enola.js";
 import { type HookEvent, runHook } from "./hooks.js";
-import { serveStdio } from "./mcp.js";
+import { listTools, serveStdio } from "./mcp.js";
 import { describeMorning, describeNight } from "./night.js";
 import { Bars, describeTrial, HAND_MARK, TRIAL_BARS, trialOf } from "./report.js";
 import { Store } from "./store.js";
@@ -50,6 +53,18 @@ function positional(args: readonly string[]): string[] {
 }
 
 const folder = () => folderAt(process.cwd());
+
+function agentDoor(args: readonly string[], host: string): Pick<Store, "call"> {
+	const checkout = resolve(flag(args, "--root") ?? process.cwd());
+	const local = folderAt(checkout);
+	const make = (f: typeof local) =>
+		new Store(f, () => currentEnvelope(checkout, local.config, host), checkout);
+	const decisions = make(local);
+	const shared = flag(args, "--walk-root");
+	if (!shared) return decisions;
+	const walks = make(folderAt(resolve(checkout, shared)));
+	return { call: (tool, input) => (Object.hasOwn(WalkTools, tool) ? walks : decisions).call(tool, input) };
+}
 
 function heldLines(state: State): string[] {
 	return state.held.items.map((item) => {
@@ -89,7 +104,7 @@ function adapterFrom(args: readonly string[]): ModelAdapter {
 }
 
 function nightDeps(args: readonly string[]) {
-	const f = folder();
+	const f = folderAt(resolve(flag(args, "--root") ?? process.cwd()));
 	return {
 		log: f.log,
 		envelope: () => currentEnvelope(f.root, f.config, "memento-night"),
@@ -100,6 +115,23 @@ function nightDeps(args: readonly string[]) {
 }
 
 const commands: Record<string, Command> = {
+	tools: () => {
+		out(JSON.stringify(listTools(), null, 2));
+		return 0;
+	},
+	call: (args) => {
+		const [tool, input] = args;
+		if (!tool) throw new IntakeRefusal("call takes a tool name and a JSON argument object.");
+		let value: unknown;
+		try {
+			value = JSON.parse(input ?? "{}");
+		} catch {
+			throw new IntakeRefusal("Tool arguments must be valid JSON.");
+		}
+		const answer = agentDoor(args, "cli").call(tool, value);
+		out(answer.text);
+		return answer.ok ? 0 : 1;
+	},
 	history: (args) => {
 		const [sub] = positional(args);
 		const repo = flag(args, "--repo");
@@ -128,6 +160,11 @@ const commands: Record<string, Command> = {
 	sleep: async (args) => {
 		const [sub] = positional(args);
 		const deps = nightDeps(args);
+		if (sub === "walks") {
+			const answer = await sleepWalks(deps);
+			out(answer.text);
+			return answer.waiting ? 3 : 0;
+		}
 		if (sub === "check") {
 			const result = await check(deps, flag(args, "--night"));
 			switch (result.kind) {
@@ -242,8 +279,8 @@ const commands: Record<string, Command> = {
 	},
 	install: (args) => {
 		const root = process.cwd();
-		const cli = process.argv[1] ?? "memento";
-		const plan = planInstall(root, cli, flag(args, "--enola"));
+		const cli = fileURLToPath(import.meta.url);
+		const plan = planInstall(root, cli, flag(args, "--enola"), flag(args, "--walk-root"));
 		if (!args.includes("--yes")) {
 			out(describePlan(root, plan));
 			return 0;
@@ -393,18 +430,22 @@ if (argv[0] === "hook" && process.env.MEMENTO_IN_NIGHT === "1") {
 		envelope,
 		skeleton: () => new Skeleton(cwd, spawnEnola, (body) => append(f.log, envelope(), body)),
 		changedFiles: () => gitStatus(cwd),
+		...(flag(argv, "--walk-root")
+			? {
+					walks: () =>
+						fold(readLog(folderAt(resolve(cwd, flag(argv, "--walk-root") ?? cwd)).log).lines).navigation
+							.trails.walks,
+				}
+			: {}),
 	});
 	if (said !== "") process.stdout.write(`${said}\n`);
 	process.exitCode = 0;
 } else if (argv[0] === "mcp") {
 	// Claude Code may start the server from any directory, so install names the repository with --root.
-	const f = folderAt(flag(argv, "--root") ?? process.cwd());
-	serveStdio(new Store(f, () => currentEnvelope(f.root, f.config, "claude-code-mcp"))).catch(
-		(error: unknown) => {
-			process.stderr.write(`memento mcp: ${error instanceof Error ? error.message : String(error)}\n`);
-			process.exitCode = 1;
-		},
-	);
+	serveStdio(agentDoor(argv, "mcp")).catch((error: unknown) => {
+		process.stderr.write(`memento mcp: ${error instanceof Error ? error.message : String(error)}\n`);
+		process.exitCode = 1;
+	});
 } else {
 	main(argv).then((code) => {
 		process.exitCode = code;

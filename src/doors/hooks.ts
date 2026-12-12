@@ -24,6 +24,7 @@ export interface HookDeps {
 	/** Enola, if it can be reached. Its absence is said in the brief, never an error. */
 	readonly skeleton: () => Skeleton | undefined;
 	/** Files changed in the working tree, as `git status --porcelain` prints them. */
+	readonly walks?: () => State["navigation"]["trails"]["walks"];
 	readonly changedFiles: () => string;
 }
 
@@ -131,12 +132,22 @@ function sessionStart(deps: HookDeps, write: Write): string {
 	}
 	write({ kind: "hook", hook: "git-status", payload: deps.changedFiles() });
 	const lines = readLog(deps.folder.log).lines;
-	const brief = composeBrief(fold(lines), outputsTo(previousSession(lines), "hook:marker"), skeletonLine);
+	const brief = composeBrief(
+		fold(lines),
+		outputsTo(previousSession(lines), "hook:marker"),
+		skeletonLine,
+		deps.walks?.(),
+	);
 	write({ kind: "output", to: "hook:brief", body: brief });
 	return brief;
 }
 
-export function composeBrief(state: State, markers: readonly string[], skeletonLine: string): string {
+export function composeBrief(
+	state: State,
+	markers: readonly string[],
+	skeletonLine: string,
+	walks = state.navigation.trails.walks,
+): string {
 	const standing = state.held.items.filter(stands);
 	const binding = standing.filter((item) => item.declaration.binding);
 	const shown = standing.filter((item) => !item.declaration.binding);
@@ -151,6 +162,12 @@ export function composeBrief(state: State, markers: readonly string[], skeletonL
 		lines.push("Left from the last session, offered and not answered:");
 		for (const marker of markers) lines.push(`- ${marker}`);
 	}
+	const latest = walks.at(-1);
+	if (latest)
+		lines.push(
+			`Last walk started: ${latest.id} — ${latest.question}. Use recall_walk to resume or find another investigation.`,
+		);
+	else lines.push("Use start_walk when an investigation opens a question worth tracing.");
 	lines.push(skeletonLine);
 	lines.push(
 		"Call `where` before you start work in a place. Offer a declaration only at a pause, when the debrief asks.",

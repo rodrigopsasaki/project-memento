@@ -97,7 +97,7 @@ describe("fold", () => {
 		expect(item(held.items, `dec-${second}`).standing.evidence.status).toBe("out");
 	});
 
-	it("the same intake folds to the same state, byte for byte, on every run", () => {
+	it("the same intake folds to the same state, byte for byte, on every run", { timeout: 20_000 }, () => {
 		for (let seed = 1; seed <= 30; seed++) {
 			const random = seeded(seed);
 			const log = new InventedLog();

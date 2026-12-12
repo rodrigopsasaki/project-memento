@@ -1,14 +1,17 @@
 // The store as the doors see it: every call is written to intake before it is handled, the state is folded
 // from intake, and every answer is written back as an output. No model is called here.
+
 import { z } from "zod";
 import { fold, type State } from "../core/fold.js";
 import { type HeldItem, stands } from "../core/held.js";
 import type { Envelope } from "../core/intake.js";
 import { DeclareArgs, OutcomeArgs } from "../core/journal.js";
 import type { Edge, Scope } from "../core/records.js";
+import { WalkTools } from "../core/walks.js";
 import type { Folder } from "../folder/paths.js";
 import { rebuild } from "../folder/state.js";
 import { append, readLog } from "../intake/log.js";
+import { walkDoor } from "./walk.js";
 
 export const WhereArgs = z.strictObject({ anchor: z.string().default("") });
 export const FollowArgs = z.strictObject({ from: z.string().min(1) });
@@ -42,6 +45,7 @@ export class Store {
 	constructor(
 		private readonly folder: Folder,
 		private readonly envelope: () => Envelope,
+		private readonly checkout = folder.root,
 	) {}
 
 	state(): State {
@@ -59,6 +63,15 @@ export class Store {
 	}
 
 	private handle(tool: string, seq: number, args: unknown): Answer {
+		if (Object.hasOwn(WalkTools, tool)) {
+			try {
+				return walkDoor(tool, args, seq, this.checkout, this.state().navigation.trails, (body) =>
+					append(this.folder.log, this.envelope(), body),
+				);
+			} catch (error) {
+				return { ok: false, text: error instanceof Error ? error.message : String(error) };
+			}
+		}
 		switch (tool) {
 			case "where":
 				return this.where(args);

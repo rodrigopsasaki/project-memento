@@ -27,7 +27,7 @@ export function inventedRepo(commits: readonly InventedCommit[]): string {
 		}
 		git(["add", "-A"]);
 		const who = c.author ?? "Ada Quill";
-		git(["commit", "-q", "-m", c.message], {
+		git(["commit", "--no-gpg-sign", "-q", "-m", c.message], {
 			GIT_AUTHOR_NAME: who,
 			GIT_AUTHOR_EMAIL: "ada@example.invalid",
 			GIT_COMMITTER_NAME: who,

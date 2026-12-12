@@ -48,10 +48,20 @@ const decision = (statement: string, extra: Record<string, unknown> = {}) => ({
 });
 
 describe("mcp", () => {
-	it("lists the four tools with their occasions", async () => {
+	it("lists the decision and walk tools with their occasions", async () => {
 		const { client } = await connect();
 		const { tools } = await client.listTools();
-		expect(tools.map((t) => t.name)).toEqual(["where", "declare", "follow", "outcome"]);
+		expect(tools.map((t) => t.name)).toEqual([
+			"where",
+			"declare",
+			"follow",
+			"outcome",
+			"start_walk",
+			"climb",
+			"walk_note",
+			"connect_steps",
+			"recall_walk",
+		]);
 		for (const tool of tools) expect(tool.description?.length ?? 0).toBeGreaterThan(40);
 	});
 

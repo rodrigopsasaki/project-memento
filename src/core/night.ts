@@ -139,7 +139,7 @@ export interface NightInputs {
 /** One question the night means to put to a model. */
 export interface Request {
 	readonly night: string;
-	readonly stage: Stage;
+	readonly stage: Stage | "walks";
 	readonly key: string;
 	readonly about: string;
 	readonly prompt: string;

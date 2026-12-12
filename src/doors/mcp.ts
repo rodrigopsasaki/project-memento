@@ -1,29 +1,41 @@
-// A stdio MCP server with four tools. The raw arguments of every call go to intake before anything validates
+// A stdio MCP server with decision and walk tools. The raw arguments of every call go to intake before anything validates
 // them, which is why this uses the low-level server rather than registered tools that validate first.
 import { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { CallToolRequestSchema, ListToolsRequestSchema } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
 import { DeclareArgs, OutcomeArgs } from "../core/journal.js";
+import { WalkTools } from "../core/walks.js";
 import { MEMENTO_VERSION } from "../version.js";
 import { OCCASIONS } from "./occasions.js";
 import { FollowArgs, type Store, WhereArgs } from "./store.js";
 
-const TOOLS = [
+const decisionTools = [
 	{ name: "where", schema: WhereArgs },
 	{ name: "declare", schema: DeclareArgs },
 	{ name: "follow", schema: FollowArgs },
 	{ name: "outcome", schema: OutcomeArgs },
 ] as const;
 
-export function mementoServer(store: Store): Server {
+export function listTools() {
+	return [
+		...decisionTools.map((t) => ({
+			name: t.name,
+			description: OCCASIONS[t.name] ?? t.name,
+			inputSchema: inputSchemaOf(t.schema),
+		})),
+		...Object.entries(WalkTools).map(([name, schema]) => ({
+			name,
+			description: OCCASIONS[name] ?? name,
+			inputSchema: inputSchemaOf(schema),
+		})),
+	];
+}
+
+export function mementoServer(store: Pick<Store, "call">): Server {
 	const server = new Server({ name: "memento", version: MEMENTO_VERSION }, { capabilities: { tools: {} } });
 	server.setRequestHandler(ListToolsRequestSchema, () => ({
-		tools: TOOLS.map((tool) => ({
-			name: tool.name,
-			description: OCCASIONS[tool.name],
-			inputSchema: inputSchemaOf(tool.schema),
-		})),
+		tools: listTools(),
 	}));
 	server.setRequestHandler(CallToolRequestSchema, (request) => {
 		const answer = store.call(request.params.name, request.params.arguments ?? {});
@@ -37,6 +49,6 @@ function inputSchemaOf(schema: z.ZodType): { type: "object"; [key: string]: unkn
 	return { ...json, type: "object" };
 }
 
-export async function serveStdio(store: Store): Promise<void> {
+export async function serveStdio(store: Pick<Store, "call">): Promise<void> {
 	await mementoServer(store).connect(new StdioServerTransport());
 }

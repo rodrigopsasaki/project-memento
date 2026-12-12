@@ -29,6 +29,8 @@ export function recordedModel(log: string, script: Script = {}): ModelAdapter & 
 			statements.set(id, { statement, legs });
 		}
 		switch (request.stage) {
+			case "walks":
+				return JSON.stringify({ hints: [] });
 			case "moments": {
 				const shas: string[] = about.shas;
 				const proposals = shas.flatMap((sha) =>

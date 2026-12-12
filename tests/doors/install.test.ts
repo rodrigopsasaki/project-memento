@@ -40,6 +40,17 @@ describe("install", () => {
 		expect(mcp.mcpServers.memento.args).toEqual([CLI, "mcp", "--root", root]);
 	});
 
+	it("can add a shared walk directory to an existing install and restore the original config", () => {
+		const root = repo({ ".mcp.json": theirMcp, ".claude/settings.json": theirSettings });
+		applyInstall(root, planInstall(root, CLI));
+		applyInstall(root, planInstall(root, CLI, undefined, "../shared walks"));
+		const mcp = JSON.parse(readFileSync(join(root, ".mcp.json"), "utf8"));
+		expect(mcp.mcpServers.memento.args).toContain("--walk-root");
+		uninstall(root);
+		expect(readFileSync(join(root, ".mcp.json"), "utf8")).toBe(theirMcp);
+		expect(readFileSync(join(root, ".claude/settings.json"), "utf8")).toBe(theirSettings);
+	});
+
 	it("adds its hooks and server beside what is already there", () => {
 		const root = repo({ ".claude/settings.json": theirSettings, ".mcp.json": theirMcp });
 		applyInstall(root, planInstall(root, CLI));

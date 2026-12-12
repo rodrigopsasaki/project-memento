@@ -103,5 +103,9 @@ tradeoff. Never push, publish or change visibility without the owner's word in t
 
 ## Not in scope yet
 
-The night's check-and-fold and reconcile stages, and night material other than commit history.
-The adaptive walk beyond `follow`. Door forms other than decision. More than one owner.
+The night's check-and-fold and reconcile stages. Night material other than commit history and
+recorded walks. Declaration forms other than decision. More than one owner.
+
+Agents may start and branch walks across local Git checkouts. Walk steps, notes, connections and
+offline hints remain navigation. A working-tree symbol carries an Enola stamp. A Git path visit
+carries its checkout and revision. A shared walk directory has no authority over a peer project's decisions.

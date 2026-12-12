@@ -35,7 +35,7 @@ export function fold(lines: readonly IntakeLine[], readFile: FileReader = readDe
 	return {
 		journal: { episodes: journal.episodes, events: journal.events },
 		held,
-		navigation: foldNavigation(journal.navigation),
+		navigation: foldNavigation(journal.navigation, journal.models),
 		night,
 		declines: journal.declines,
 		rejected: journal.rejected,
