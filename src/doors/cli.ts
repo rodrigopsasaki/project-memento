@@ -380,7 +380,10 @@ async function main(argv: readonly string[]): Promise<number> {
 const argv = process.argv.slice(2);
 const HOOK_EVENTS: readonly HookEvent[] = ["session-start", "stop", "session-end", "user-prompt-submit"];
 const hookEvent = HOOK_EVENTS.find((event) => event === argv[1]);
-if (argv[0] === "hook" && hookEvent !== undefined) {
+if (argv[0] === "hook" && process.env.MEMENTO_IN_NIGHT === "1") {
+	// A session the night started to reach its model is not a session of the owner's: nothing is recorded.
+	process.exitCode = 0;
+} else if (argv[0] === "hook" && hookEvent !== undefined) {
 	const payload = readFileSync(0, "utf8");
 	const cwd = hookCwd(payload) ?? process.cwd();
 	const f = folderAt(cwd);

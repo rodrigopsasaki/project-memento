@@ -85,6 +85,38 @@ answered offers declined. To set your own:
 node ~/memento/dist/cli.js bars --offered 0.7 --declines 0.4
 ```
 
+## The night
+
+Memento can digest, offline, what no single session shows. The night is the only part of Memento
+that calls a model, and it does so through your own Claude Code (`claude -p`), from an empty folder
+with no tools. Everything it asks and every answer it gets is kept in `.memento/intake/log.jsonl`.
+
+To give it a repository's history to read, from the repository you work in:
+
+```sh
+node ~/memento/dist/cli.js history import --repo . --since 2025-01-01
+node ~/memento/dist/cli.js sleep                 # add --model opus to choose the model
+node ~/memento/dist/cli.js morning
+```
+
+`sleep` reads what is new since the last night, in windows of 40 commits, and draws proposals. A
+proposal binds nothing. Each is asked again in two other wordings, and at most five survivors come
+to you as morning questions. Answer each one:
+
+```sh
+node ~/memento/dist/cli.js morning answer np-345-1 yes
+node ~/memento/dist/cli.js morning answer np-345-3 no
+node ~/memento/dist/cli.js morning answer np-345-0 edit "Releases and canaries share one workflow"
+```
+
+A yes or your own words make it a decision in your name. A no takes it out for good. Until you
+answer, agents see it only as an open question.
+
+To see everything a night drew: `node ~/memento/dist/cli.js night`. To check what it drew against
+the history that came after (import that history first): `node ~/memento/dist/cli.js sleep check`.
+To use a model other than Claude Code, add `--exchange <folder>`: each prompt is written there as a
+file, and the night goes on when an answer file is put beside it.
+
 ## Remove it
 
 ```sh
