@@ -103,16 +103,21 @@ nodes:
     role: implementer
     depends_on: [mcp-tools]
     acceptance: |
-      Two Claude Code hooks in src/doors/hooks.ts, built on the payloads verify-hosts recorded.
+      Claude Code hooks in src/doors/hooks.ts, built on the payloads verify-hosts recorded.
       Session start: refresh the Enola snapshot if stale, check the stamps in play, and print a brief of what is held
-      in this place. Session end: a debrief that offers at most three declarations, applying the suggestion rule of
-      plan 6.2 (fills a gap or touches something held; material; not a repeat; a pause). Every answer writes
-      something: yes or edit writes a declaration, no writes a decline that is never offered again, no answer
-      leaves a marker. Each payload goes into intake verbatim first. A hook never calls a model and never fails the
-      session: an error is journaled and the hook exits quietly.
-      Named tests replay the recorded payloads: "the brief names what is held here"; "the debrief offers at most
-      three"; "a declined offer is not offered again"; "no answer leaves a marker"; "a broken store does not break
-      the session".
+      in this place, including markers left by the last session.
+      The debrief runs at Stop, not at session end: verify-hosts found that SessionEnd output reaches nobody and has a
+      1.5 second budget (bend recorded 2026-12-11, docs/spikes/2026-12-11-hosts-verified.md). At most once per session,
+      and only when the turn changed structure (Enola's check shows an added or removed edge) or touched a file inside
+      a held scope, Stop returns decision "block" with a reason asking the agent to offer at most three declarations,
+      applying the suggestion rule of plan 6.2 (fills a gap or touches something held; material; not a repeat; a pause).
+      Every answer writes something: yes or edit writes a declaration, no writes a decline that is never offered again.
+      Session end only journals the end and leaves a marker for what was flagged and not offered.
+      Each payload goes into intake verbatim first. A hook never calls a model and never fails the session: an error is
+      journaled and the hook exits 0 quietly.
+      Named tests replay the recorded payloads: "the brief names what is held here"; "the debrief asks at most once
+      per session"; "the debrief offers at most three"; "a declined offer is not offered again"; "an unoffered change
+      leaves a marker the next brief shows"; "a broken store does not break the session".
     gates:
       - id: hook-tests
         kind: command

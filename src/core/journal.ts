@@ -16,7 +16,12 @@ export const DeclareArgs = z.strictObject({
 	justifications: z.array(z.array(Leg).min(1)).default([]),
 	retireWhen: z.string().nullable().default(null),
 	declaredBy: z.discriminatedUnion("kind", [Source.options[0], Source.options[2]]),
+	/** When this answers an offer the debrief made: its key, and what the owner said. "no" is kept as a decline. */
+	offer: z.strictObject({ key: z.string().min(1), answer: z.enum(["yes", "edit", "no"]) }).optional(),
 });
+
+/** An offer the owner turned down. It is never offered again. */
+export type Decline = Readonly<{ intake: number; key: string; episode: string | null }>;
 
 export const OutcomeArgs = z.strictObject({
 	declaration: z.string().min(1),
@@ -67,6 +72,7 @@ export interface Journal {
 	readonly declarations: readonly DeclarationInput[];
 	readonly outcomes: readonly OutcomeInput[];
 	readonly navigation: readonly NavigationInput[];
+	readonly declines: readonly Decline[];
 	readonly rejected: readonly Rejection[];
 	readonly removed: number;
 }
@@ -106,6 +112,7 @@ export function foldJournal(lines: readonly IntakeLine[], readFile: FileReader =
 	const declarations: DeclarationInput[] = [];
 	const outcomes: OutcomeInput[] = [];
 	const navigation: NavigationInput[] = [];
+	const declines: Decline[] = [];
 	const rejected: Rejection[] = [];
 	let removed = 0;
 	let now: string | null = null;
@@ -179,6 +186,10 @@ export function foldJournal(lines: readonly IntakeLine[], readFile: FileReader =
 						rejected.push({ intake: record.seq, because: `declare: ${args.error.issues[0]?.message}` });
 						break;
 					}
+					if (args.data.offer?.answer === "no") {
+						declines.push({ intake: record.seq, key: args.data.offer.key, episode: made.episode });
+						break;
+					}
 					declarations.push({
 						id: `dec-${record.seq}`,
 						intake: record.seq,
@@ -234,5 +245,5 @@ export function foldJournal(lines: readonly IntakeLine[], readFile: FileReader =
 		}
 	}
 	if (open !== null) episodes.push(open);
-	return { episodes, events, declarations, outcomes, navigation, rejected, removed };
+	return { episodes, events, declarations, outcomes, navigation, declines, rejected, removed };
 }

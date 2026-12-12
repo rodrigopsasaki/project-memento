@@ -14,9 +14,11 @@
 		"lint": "biome check .",
 		"typecheck": "tsc --noEmit",
 		"build": "tsup",
-		"test": "vitest run"
+		"test": "vitest run",
+		"gate": "pnpm lint && pnpm typecheck && pnpm build && pnpm test"
 	},
 	"dependencies": {
+		"@modelcontextprotocol/sdk": "^1.32.2",
 		"zod": "^4.6.7"
 	},
 	"devDependencies": {
