@@ -1,0 +1,111 @@
+# Memento's third graph: the first sleep (plan section 8), exercised on a real commit history.
+# Drafted by Claude on 2026-12-12 and taken forward under Rodrigo's standing word of 2026-12-11
+# ("just start please, approve what you need to"; "Just keep going until you have something ready
+# for me to install"). The choices taken for him are listed under `choices`, each changeable.
+interlock: graph@v0
+id: 0003-first-sleep
+arc: first-sleep
+
+ask: >
+  Build the night: read what the diary holds, propose what no single session showed, re-test each
+  proposal in other words, and bring at most five questions in the morning. Feed it a real commit
+  history through the diary so it has material, and check what it proposes against what the later
+  history did.
+
+derivation:
+  kind: model
+  model: claude-opus-5-5
+  prompt: Rodrigo, 2026-12-12 02:08 UTC, "Doesn't the open source library have thousands of decisions made on its commit history?"
+  with: build plan v0.3 sections 4.2, 4.3 and 8; AGENTS.md invariants 1 to 5; decision records 0003 and 0008
+
+authorization:
+  granted_by: Rodrigo Sasaki
+  approver: Rodrigo Sasaki. Standing word of 2026-12-11 covers drafting and building; merging is his.
+
+read: >
+  A commit is someone else's words about a change. It enters the diary verbatim, as git printed it,
+  and the night may read it. Anything the night draws from it is a night proposal: it binds nothing,
+  it is never shown as established, and it becomes a declaration only when the owner says yes, in his
+  words. Every prompt the night sends and every raw answer it gets back is a diary record, so the
+  whole night can be replayed from the diary without calling the model again.
+
+  The plan's seven stages map onto history like this. Gather: the commits since the last night,
+  without bots. Missed moments: one look per window of commits, asking what was settled there.
+  Across sessions: one look across all windows, asking what recurs, what drifted and what one rule
+  several changes share; a proposal here must rest on commits from at least two windows, or it is
+  something a single window already showed. Re-test: the same question in two other wordings; a
+  proposal survives only when both say yes with a quote. Morning: at most five questions.
+  Check and fold (stamps and outcomes) and Reconcile (against held declarations) have nothing to
+  work on in a commit history yet and are left out of this graph, said so in the code.
+
+choices:
+  - The model is reached through the Claude Code command line (`claude -p`) on the owner's machine,
+    run from an empty folder with no tools, so no Memento hook fires inside the night. An exchange
+    mode writes each prompt to a folder and reads the answer back, for any other model.
+  - Default model `sonnet`, windows of 40 commits, bots skipped. All three are flags.
+  - Commit records keep the message and the list of files changed with line counts, not the patch.
+  - Every quote a proposal or a re-test cites must appear word for word in the commit it names, or
+    the proposal is refused. This is checked without a model.
+  - The morning picks by a fixed rule (across-window proposals first, then most windows, then most
+    commits), not by asking a model which would unblock the most.
+
+gates:
+  - id: approved
+    kind: human
+
+nodes:
+  - id: history-door
+    role: implementer
+    depends_on: []
+    acceptance: |
+      `memento history import --repo <path>` reads a local git repository and writes each commit to
+      the diary verbatim as git printed it (message, author, dates, parents, files with line counts),
+      then folds them into the journal as events whose actor is the committer. Nothing is written to
+      the repository it reads. Importing the same history twice adds nothing.
+      Named tests on an invented history: "a commit enters intake as git printed it";
+      "importing the same history twice adds nothing".
+    gates:
+      - id: history-tests
+        kind: command
+        run: pnpm exec vitest run tests/night/history.test.ts
+        expect_output: 'Tests +[1-9][0-9]* passed'
+
+  - id: night
+    role: implementer
+    depends_on: [history-door]
+    acceptance: |
+      `memento sleep` runs gather, missed moments, across sessions, re-test and morning. The planner
+      and the fold are pure, in src/core; only src/night calls a model. Each call's prompt and raw
+      answer are written to the diary before anything reads them. Proposals carry their legs (the
+      commits) and their quotes; the fold refuses a quote that is not in its commit and an
+      across-window proposal that rests on one window. A proposal survives re-test only when both
+      rewordings affirm it. Morning asks at most five questions. A night proposal never binds;
+      `memento morning answer` with yes or an edit makes a declaration in the owner's words that
+      replaces it, and no takes it out for good. `where` lists night questions as open questions,
+      never as held items.
+      Named tests with a recorded model: "the night replays from intake without the model";
+      "a quote that is not in the commit is refused"; "an across-window proposal must span two
+      windows"; "a proposal survives only when both rewordings affirm it"; "the morning asks at most
+      five"; "a night proposal never binds"; "the owner's yes binds in the owner's words";
+      "the exchange mode writes prompts and reads answers back"; "only src/night calls a model".
+    gates:
+      - id: night-tests
+        kind: command
+        run: pnpm exec vitest run tests/night
+        expect_output: 'Tests +[1-9][0-9]* passed'
+
+  - id: trial-on-history
+    role: implementer
+    depends_on: [night]
+    acceptance: |
+      On a local clone of colinhacks/zod, in a scratch folder outside it: import an earlier span, sleep,
+      then import the span after it and run `memento sleep check`, which asks, for each proposal, whether
+      the later commits that touch the same files bear it out, contradict it or say nothing, again with
+      quotes checked word for word. The report compares proposals that survived re-test with those that
+      did not, so the experiment chooses whether re-test earns its cost. Nothing is pushed to or left in
+      the clone. Findings go in docs/spikes/<date>-first-sleep-on-zod.md, saying what was verified and
+      what was not.
+    gates:
+      - id: spike-present
+        kind: command
+        run: test -s "$(ls docs/spikes/*-first-sleep-on-zod.md | tail -1)"

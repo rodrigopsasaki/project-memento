@@ -77,9 +77,12 @@ export class Store {
 		const parsed = WhereArgs.safeParse(args);
 		if (!parsed.success) return { ok: false, text: `where: ${parsed.error.issues[0]?.message}` };
 		const anchor = parsed.data.anchor.replace(/^\.\//, "");
-		const here = this.state().held.items.filter(
+		const all = this.state().held.items.filter(
 			(item) => stands(item) && scopeCovers(item.declaration.scope, anchor),
 		);
+		// A night proposal is only ever a question (invariant 5). It is never listed as something held.
+		const questions = all.filter((item) => item.standing.authority === "night-proposal");
+		const here = all.filter((item) => item.standing.authority !== "night-proposal");
 		// Presentation depends on who asks and what they already know; enforcement does not (decision 0007).
 		const known = here.filter((item) => item.standing.effectiveness.alreadyKnew > 0);
 		const shown = here.filter((item) => item.standing.effectiveness.alreadyKnew === 0);
@@ -91,7 +94,14 @@ export class Store {
 			for (const item of known) lines.push(`- ${item.declaration.id}: ${item.declaration.body.statement}`);
 		}
 		if (atAnchor.length === 0) lines.push("Missing: nothing is held for this anchor itself, only above it.");
-		lines.push("Open questions: none.");
+		if (questions.length === 0) lines.push("Open questions: none.");
+		else {
+			lines.push("Open questions from the night, for the owner to answer, binding nothing:");
+			for (const item of questions)
+				lines.push(
+					`- ${item.declaration.declaredBy.kind === "night-proposal" ? item.declaration.declaredBy.proposal : item.declaration.id}: ${item.declaration.body.statement}`,
+				);
+		}
 		return { ok: true, text: lines.join("\n") };
 	}
 

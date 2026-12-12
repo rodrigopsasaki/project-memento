@@ -5,6 +5,8 @@ import { join } from "node:path";
 import { readDecisionRecords } from "../core/decision-record.js";
 import { fold, type State } from "../core/fold.js";
 import { stands } from "../core/held.js";
+import { NIGHT_OFFER } from "../core/journal.js";
+import { NightAnswer, NightParams } from "../core/night.js";
 import { importDecisions } from "../folder/decisions.js";
 import { applyInstall, describePlan, planInstall, uninstall } from "../folder/install.js";
 import { folderAt } from "../folder/paths.js";
@@ -12,13 +14,17 @@ import { checkTwice, rebuild } from "../folder/state.js";
 import { currentEnvelope } from "../intake/envelope.js";
 import { append, IntakeRefusal, readLog, removeByHand, verifyChain } from "../intake/log.js";
 import { exportTo, seal } from "../intake/seal.js";
+import { importHistory } from "../night/history.js";
+import { claudeAdapter, exchangeAdapter, type ModelAdapter } from "../night/model.js";
+import { check, sleep } from "../night/run.js";
 import { Skeleton, spawnEnola } from "../skeleton/enola.js";
 import { type HookEvent, runHook } from "./hooks.js";
 import { serveStdio } from "./mcp.js";
+import { describeMorning, describeNight } from "./night.js";
 import { Bars, describeTrial, HAND_MARK, TRIAL_BARS, trialOf } from "./report.js";
 import { Store } from "./store.js";
 
-type Command = (args: readonly string[]) => number;
+type Command = (args: readonly string[]) => number | Promise<number>;
 
 function out(line: string): void {
 	process.stdout.write(`${line}\n`);
@@ -35,7 +41,7 @@ function positional(args: readonly string[]): string[] {
 		const arg = args[i];
 		if (arg === undefined) continue;
 		if (arg.startsWith("--")) {
-			if (!["--json", "--dry-run"].includes(arg)) i++;
+			if (!["--json", "--dry-run", "--with-bots"].includes(arg)) i++;
 			continue;
 		}
 		found.push(arg);
@@ -76,7 +82,126 @@ function heldJson(state: State, files: readonly string[]): string {
 	);
 }
 
+function adapterFrom(args: readonly string[]): ModelAdapter {
+	const model = flag(args, "--model") ?? "sonnet";
+	const exchange = flag(args, "--exchange");
+	return exchange === undefined ? claudeAdapter(model) : exchangeAdapter(exchange, model);
+}
+
+function nightDeps(args: readonly string[]) {
+	const f = folder();
+	return {
+		log: f.log,
+		envelope: () => currentEnvelope(f.root, f.config, "memento-night"),
+		adapter: adapterFrom(args),
+		concurrency: Number(flag(args, "--concurrency") ?? 4),
+		say: (line: string) => process.stderr.write(`${line}\n`),
+	};
+}
+
 const commands: Record<string, Command> = {
+	history: (args) => {
+		const [sub] = positional(args);
+		const repo = flag(args, "--repo");
+		if (sub !== "import" || repo === undefined)
+			throw new IntakeRefusal(
+				"history takes: import --repo <path> [--label <name>] [--since <date>] [--until <date>] [--range <a..b>].",
+			);
+		const select: string[] = [];
+		const since = flag(args, "--since");
+		const until = flag(args, "--until");
+		const range = flag(args, "--range");
+		if (since !== undefined) select.push(`--since=${since}`);
+		if (until !== undefined) select.push(`--until=${until}`);
+		if (range !== undefined) select.push(range);
+		const f = folder();
+		const result = importHistory(f.log, currentEnvelope(f.root, f.config, "cli"), {
+			repo,
+			label: flag(args, "--label"),
+			select,
+		});
+		out(
+			`Read ${result.read} commits of ${result.repository}; ${result.added} new in intake${result.refused > 0 ? `, ${result.refused} not readable` : ""}.`,
+		);
+		return 0;
+	},
+	sleep: async (args) => {
+		const [sub] = positional(args);
+		const deps = nightDeps(args);
+		if (sub === "check") {
+			const result = await check(deps, flag(args, "--night"));
+			switch (result.kind) {
+				case "no-night":
+					out("No finished night to check. Run memento sleep first.");
+					return 1;
+				case "waiting":
+					out(
+						`${result.waiting} prompt(s) are waiting for answers in the exchange folder. Run this again once they are there.`,
+					);
+					return 3;
+				case "failed":
+					throw new IntakeRefusal(`The check of ${result.night} stopped: ${result.because}.`);
+				case "checked":
+					out(describeNight(result.state, result.night));
+					return 0;
+			}
+		}
+		const params = NightParams.partial().safeParse({
+			window: flag(args, "--window") === undefined ? undefined : Number(flag(args, "--window")),
+			until: flag(args, "--until"),
+			repository: flag(args, "--repository"),
+			skipBots: args.includes("--with-bots") ? false : undefined,
+		});
+		if (!params.success)
+			throw new IntakeRefusal(
+				`sleep: ${params.error.issues[0]?.path.join(".")}: ${params.error.issues[0]?.message}.`,
+			);
+		const settings = Object.fromEntries(Object.entries(params.data).filter(([, v]) => v !== undefined));
+		const result = await sleep(deps, settings);
+		switch (result.kind) {
+			case "nothing-new":
+				out("Nothing new to digest since the last night.");
+				return 0;
+			case "waiting":
+				out(
+					`${result.waiting} prompt(s) are waiting for answers in the exchange folder. Run memento sleep again once they are there.`,
+				);
+				return 3;
+			case "failed":
+				throw new IntakeRefusal(
+					`${result.night} stopped: ${result.because}. Run memento sleep again to go on from there.`,
+				);
+			case "morning":
+				out(describeMorning(result.state));
+				return 0;
+		}
+	},
+	morning: (args) => {
+		const [sub, id, answer, ...words] = positional(args);
+		const f = folder();
+		if (sub === "answer") {
+			const owner = flag(args, "--owner") ?? process.env.USER ?? "owner";
+			const parsed = NightAnswer.safeParse({ answer, words: words.join(" "), owner });
+			if (
+				id === undefined ||
+				!parsed.success ||
+				(parsed.data.answer === "edit" && parsed.data.words.trim() === "")
+			)
+				throw new IntakeRefusal('morning answer takes: <id> yes | no | edit "your own words".');
+			append(f.log, currentEnvelope(f.root, f.config, "cli"), {
+				kind: "owner-answer",
+				offer: `${NIGHT_OFFER}${id}`,
+				answer: JSON.stringify(parsed.data),
+			});
+			rebuild(f);
+		}
+		out(describeMorning(fold(readLog(f.log).lines)));
+		return 0;
+	},
+	night: (args) => {
+		out(describeNight(fold(readLog(folder().log).lines), flag(args, "--night")));
+		return 0;
+	},
 	mark: (args) => {
 		const [text] = positional(args);
 		const offered = flag(args, "--offered");
@@ -234,7 +359,7 @@ function gitStatus(cwd: string): string {
 		.join("\n");
 }
 
-function main(argv: readonly string[]): number {
+async function main(argv: readonly string[]): Promise<number> {
 	const [name, ...args] = argv;
 	const command = name === undefined ? undefined : commands[name];
 	if (command === undefined) {
@@ -242,7 +367,7 @@ function main(argv: readonly string[]): number {
 		return 2;
 	}
 	try {
-		return command(args);
+		return await command(args);
 	} catch (error) {
 		if (error instanceof IntakeRefusal) {
 			process.stderr.write(`memento: ${error.message}\n`);
@@ -278,5 +403,7 @@ if (argv[0] === "hook" && hookEvent !== undefined) {
 		},
 	);
 } else {
-	process.exitCode = main(argv);
+	main(argv).then((code) => {
+		process.exitCode = code;
+	});
 }

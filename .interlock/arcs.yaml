@@ -18,3 +18,14 @@ arcs:
       words: "just start please, approve what you need to"
       source: 2026-12-11 18:57 UTC, Memento project chat (cmsg_013ScAf8wXDJJM5RPJzraV9eH6DtMtorjkRxvsuZ8TuGT2);
         recorded as approval of graphs 0001 and 0002 as drafted
+
+  - id: first-sleep
+    title: Give Memento its first night, on a real commit history
+    ask: "Doesn’t the open source library have thousands of decisions made on its commit history?"
+    ask_form: verbatim
+    source: 2026-12-12 02:08 UTC, Memento project thread (cmsg_013ScAf8wXDJJM5RPJzraV9eLEgsQ1Qz5AcMdaY3gSEUjt)
+    graphs:
+      - memento/0003-first-sleep
+    approved:
+      words: "Just keep going until you have something ready for me to install"
+      source: 2026-12-11 20:16 UTC, Memento project chat; read by Claude as covering this graph as drafted

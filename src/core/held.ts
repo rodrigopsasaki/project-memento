@@ -27,7 +27,10 @@ export interface Held {
 }
 
 /** The part of the journal the held fold may read. Navigation is not in it. */
-export type HeldInput = Pick<Journal, "events" | "declarations" | "outcomes">;
+export type HeldInput = Pick<Journal, "events" | "declarations" | "outcomes"> & {
+	/** Night proposals the owner said no to. Each is taken out for good. */
+	readonly takenOut?: readonly string[];
+};
 
 function scopeText(scope: Scope): string {
 	switch (scope.kind) {
@@ -153,6 +156,8 @@ export function foldHeld(input: HeldInput): Held {
 				break;
 		}
 	}
+
+	for (const id of input.takenOut ?? []) if (live.has(id)) takeOut(id);
 
 	const standingSet = supported(input.events, order, declarations, live);
 	const items = order.flatMap((id) => {

@@ -134,6 +134,43 @@ export function append(path: string, envelope: Envelope, body: IntakeBody): Inta
 }
 
 /**
+ * Write several records at the end of the log in one go, in order, reading the log once. For imports of many
+ * inputs at a time, such as a repository's history; each record is exactly what append would have written.
+ */
+export function appendMany(path: string, envelope: Envelope, bodies: readonly IntakeBody[]): IntakeRecord[] {
+	if (bodies.length === 0) return [];
+	const read = readLog(path);
+	if (read.torn !== undefined) {
+		throw new IntakeRefusal(
+			`The intake log's last line (${read.torn.lineNumber}) is torn, so nothing more is appended until someone looks at it by hand.`,
+		);
+	}
+	let top = head(read.lines);
+	const records: IntakeRecord[] = [];
+	for (const body of bodies) {
+		const seq = top.seq + 1;
+		const record: IntakeRecord = {
+			seq,
+			prev: top.hash,
+			hash: recordHash(seq, top.hash, envelope, body),
+			envelope,
+			body,
+		};
+		records.push(record);
+		top = { seq, hash: record.hash };
+	}
+	mkdirSync(dirname(path), { recursive: true });
+	const fd = openSync(path, "a");
+	try {
+		writeSync(fd, records.map((record) => `${JSON.stringify(record)}\n`).join(""));
+		fsyncSync(fd);
+	} finally {
+		closeSync(fd);
+	}
+	return records;
+}
+
+/**
  * Remove a record's content by hand. The record keeps its place, its link and its original hash, and carries
  * who removed it and why. This is the only rewrite of the log, and it is never done by anything automatic.
  */
