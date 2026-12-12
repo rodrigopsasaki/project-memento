@@ -38,6 +38,32 @@ export const IntakeBody = z.discriminatedUnion("kind", [
 		contents: text,
 	}),
 	z.strictObject({ kind: z.literal("output"), to: text.min(1), body: text }),
+	/** One commit of a repository's history, exactly as `git log` printed it (src/core/history.ts). */
+	z.strictObject({
+		kind: z.literal("commit"),
+		repository: text.min(1),
+		sha: z.string().regex(/^[0-9a-f]{40,64}$/),
+		raw: text,
+	}),
+	/** One question the night put to a model, and the raw answer, verbatim (invariant 3). */
+	z.strictObject({
+		kind: z.literal("model"),
+		night: text.min(1),
+		stage: text.min(1),
+		key: text.min(1),
+		about: text,
+		adapter: text.min(1),
+		model: text.min(1),
+		prompt: text,
+		exit: z.int(),
+		response: text,
+		stderr: text,
+	}),
+	/** A night begins with the settings it runs on, and ends when its morning is ready. */
+	z.discriminatedUnion("phase", [
+		z.strictObject({ kind: z.literal("night"), phase: z.literal("start"), params: text }),
+		z.strictObject({ kind: z.literal("night"), phase: z.literal("end"), night: text.min(1) }),
+	]),
 ]);
 export type IntakeBody = z.infer<typeof IntakeBody>;
 export type IntakeKind = IntakeBody["kind"];

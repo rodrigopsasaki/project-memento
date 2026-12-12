@@ -1,6 +1,7 @@
 // Intake to journal: episodes and events, plus the inputs the held fold and the navigation fold each read.
 // Time comes only from clock records in intake; there is no clock here.
 import { z } from "zod";
+import { type Commit, parseCommit } from "./history.js";
 import { type IntakeLine, type IntakeRecord, isRemoved } from "./intake.js";
 import { Anchor, type Episode, type Event, Leg, Move, OutcomeResult, Scope, Source } from "./records.js";
 
@@ -66,6 +67,21 @@ export type NavigationInput = Readonly<{ intake: number; tool: string; args: str
 
 export type Rejection = Readonly<{ intake: number; because: string }>;
 
+/** A commit read from a history import: where it sits in intake, and its journal event. */
+export type CommitInput = Readonly<{ intake: number; event: string; repository: string; commit: Commit }>;
+
+/** One model call the night made, as intake kept it. */
+export type ModelInput = Readonly<{ intake: number; body: IntakeRecord["body"] & { kind: "model" } }>;
+
+/** A night's start or end, as intake kept it. */
+export type NightInput = Readonly<{ intake: number; body: IntakeRecord["body"] & { kind: "night" } }>;
+
+/** The owner's answer to a night question. */
+export type NightAnswerInput = Readonly<{ intake: number; event: string; proposal: string; answer: string }>;
+
+/** The offer key an owner's answer to a night question carries. */
+export const NIGHT_OFFER = "night:";
+
 export interface Journal {
 	readonly episodes: readonly Episode[];
 	readonly events: readonly Event[];
@@ -75,6 +91,10 @@ export interface Journal {
 	readonly declines: readonly Decline[];
 	readonly rejected: readonly Rejection[];
 	readonly removed: number;
+	readonly commits: readonly CommitInput[];
+	readonly models: readonly ModelInput[];
+	readonly nights: readonly NightInput[];
+	readonly nightAnswers: readonly NightAnswerInput[];
 }
 
 /** Reads landed files into declarations. Pure; supplied by the file door so the journal stays small. */
@@ -114,6 +134,11 @@ export function foldJournal(lines: readonly IntakeLine[], readFile: FileReader =
 	const navigation: NavigationInput[] = [];
 	const declines: Decline[] = [];
 	const rejected: Rejection[] = [];
+	const commits: CommitInput[] = [];
+	const seenCommits = new Set<string>();
+	const models: ModelInput[] = [];
+	const nights: NightInput[] = [];
+	const nightAnswers: NightAnswerInput[] = [];
 	let removed = 0;
 	let now: string | null = null;
 	let open: Episode | null = null;
@@ -218,8 +243,43 @@ export function foldJournal(lines: readonly IntakeLine[], readFile: FileReader =
 			case "tool-output":
 				event(record, "saw", "memento", body.output);
 				break;
-			case "owner-answer":
-				event(record, "answered", "owner", body.answer);
+			case "owner-answer": {
+				const made = event(record, "answered", "owner", body.answer);
+				if (body.offer.startsWith(NIGHT_OFFER)) {
+					nightAnswers.push({
+						intake: record.seq,
+						event: made.id,
+						proposal: body.offer.slice(NIGHT_OFFER.length),
+						answer: body.answer,
+					});
+				}
+				break;
+			}
+			case "commit": {
+				const parsed = parseCommit(body.raw);
+				if ("because" in parsed) {
+					rejected.push({ intake: record.seq, because: `commit ${body.sha}: ${parsed.because}` });
+					break;
+				}
+				const key = `${body.repository}@${body.sha}`;
+				if (seenCommits.has(key) || parsed.commit.sha !== body.sha) break;
+				seenCommits.add(key);
+				const made = event(record, "did", "committer", parsed.commit.message.split("\n")[0] ?? "");
+				commits.push({
+					intake: record.seq,
+					event: made.id,
+					repository: body.repository,
+					commit: parsed.commit,
+				});
+				break;
+			}
+			case "model":
+				event(record, "ran", "sleep", `${body.stage} ${body.key}`);
+				models.push({ intake: record.seq, body });
+				break;
+			case "night":
+				event(record, "slept", "sleep", body.phase);
+				nights.push({ intake: record.seq, body });
 				break;
 			case "enola":
 				event(record, "ran", "memento", body.command);
@@ -245,5 +305,18 @@ export function foldJournal(lines: readonly IntakeLine[], readFile: FileReader =
 		}
 	}
 	if (open !== null) episodes.push(open);
-	return { episodes, events, declarations, outcomes, navigation, declines, rejected, removed };
+	return {
+		episodes,
+		events,
+		declarations,
+		outcomes,
+		navigation,
+		declines,
+		rejected,
+		removed,
+		commits,
+		models,
+		nights,
+		nightAnswers,
+	};
 }

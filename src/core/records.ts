@@ -76,7 +76,7 @@ export const EventKind = z.enum([
 	"file-landed",
 	"slept",
 ]);
-export const Actor = z.enum(["owner", "agent", "hook", "sleep", "memento"]);
+export const Actor = z.enum(["owner", "agent", "hook", "sleep", "memento", "committer"]);
 
 export const Event = z.strictObject({
 	id,

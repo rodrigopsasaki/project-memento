@@ -76,6 +76,7 @@ One package.
 - `src/folder/`: files on disk, configuration, the derived state.
 - `src/skeleton/`: the Enola adapter.
 - `src/doors/`: the Claude Code hooks, the MCP server, the command line.
+- `src/night/`: the night's driver, the history door, and the one place a model is called.
 - `tests/`: properties of the structure, on invented owners.
 
 A test enforces that `src/core` imports nothing outside itself and zod.
@@ -102,4 +103,5 @@ tradeoff. Never push, publish or change visibility without the owner's word in t
 
 ## Not in scope yet
 
-Sleep. The adaptive walk beyond `follow`. Door forms other than decision. More than one owner.
+The night's check-and-fold and reconcile stages, and night material other than commit history.
+The adaptive walk beyond `follow`. Door forms other than decision. More than one owner.
