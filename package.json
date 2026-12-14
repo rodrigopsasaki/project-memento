@@ -2,6 +2,7 @@
 	"name": "memento",
 	"version": "0.0.0",
 	"private": true,
+	"license": "MIT",
 	"description": "A store an agent keeps with a person. Working title.",
 	"type": "module",
 	"engines": {
